@@ -1257,7 +1257,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest&&e.target.c
 function temaCard(){const t=document.documentElement.dataset.tema||'menta';const o=[['menta','🌿','Menta','chiaro, verde'],['glassy','🪟','Glassy','scuro, vetro'],['caldo','🍑','Caldo','vetro rosato'],['classico','🍎','Classico','scuro, Apple']];
   return `<div class="card"><h2>🎨 Stile del sito</h2><p class="mut" style="margin:0 0 12px">Vale solo su questo dispositivo: ognuno sceglie il suo.</p>
   <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px">${o.map(([k,ic,n,d])=>`<button data-tema="${k}" class="btn ${t===k?'':'sec'}" style="display:flex;flex-direction:column;align-items:center;gap:2px;border-radius:18px;padding:14px 6px"><span style="font-size:24px">${ic}</span><b>${n}</b><span style="font-size:12px;font-weight:400;opacity:.8">${d}</span></button>`).join('')}</div></div>`}
-document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-tema]');if(!b)return;const t=applicaTema(b.dataset.tema);try{localStorage.setItem('ledwall-tema',t)}catch(_){}
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('button[data-tema]');if(!b)return;const t=applicaTema(b.dataset.tema);try{localStorage.setItem('ledwall-tema',t)}catch(_){}
   try{if(sb&&USER)sb.auth.updateUser({data:{tema:t}})}catch(_){}render();toast('Stile cambiato')});
 /* ---------- Home ---------- */
 function vHome(){
