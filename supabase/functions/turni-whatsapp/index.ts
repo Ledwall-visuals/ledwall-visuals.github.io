@@ -321,15 +321,31 @@ Deno.serve(async (req) => {
       T.override[`${f.ds}:${sl}`] = turno(tmp, f.ds, sl, B);
     }
     const chiSost = turno(T, f.ds, f.slots[0], B);
-    DB._t = Date.now();
-    const { error: e2 } = await sb.from("condiviso").update({ data: DB, updated_at: new Date().toISOString(), updated_by: null }).eq("id", "main");
+    // Scambio (scelta di Beniamin): chi sostituisce non deve fare anche il suo turno dopo. Il suo prossimo turno passa a chi era assente
+    // (es. Edo non può il 20, va Sebi; il 27, che era di Sebi, va a Edo). Solo per assenze di tutta la giornata e se il sostituto non è il jolly.
+    let scambio = "";
+    if (f.slots.length === 2 && chiSost && !io(chiSost) && (T.persone || []).some((n) => first(n).toLowerCase() === first(chiSost).toLowerCase())) {
+      const d = new Date(f.ds + "T12:00:00Z");
+      for (let i = 0; i < 8; i++) {
+        d.setUTCDate(d.getUTCDate() + 7);
+        const x = d.toISOString().slice(0, 10);
+        if ([0, 1].every((sl) => first(turno(T, x, sl, B)).toLowerCase() === first(chiSost).toLowerCase())) {
+          if (!bloccato(T, B, chi, x)) { T.override[x] = chi; delete T.override[`${x}:0`]; delete T.override[`${x}:1`]; scambio = x; }
+          break;
+        }
+      }
+    }
+    const e2 = await salva(`Turni: ${first(chi)} non c'è domenica ${breveDi(f.ds)} (${quando}), ` + (chiSost ? `sostituito da ${first(chiSost)}` : "nessun sostituto disponibile") + (scambio ? `; scambio: domenica ${breveDi(scambio)} va ${first(chi)} al posto di ${first(chiSost)}` : ""));
     if (e2) return json({ errore: e2.message }, 500);
-    await sb.from("registro").insert({ user_id: null, nome: "WhatsApp", testo: `Turni: ${first(chi)} non c'è domenica ${breveDi(f.ds)} (${quando}), ` + (chiSost ? `sostituito da ${first(chiSost)}` : "nessun sostituto disponibile") });
+    // Conferma nel gruppo, scritta in modo naturale e ogni volta un po' diversa.
+    const r = seme(`risp-${Date.now()}`);
+    const pk = <X,>(L: X[], k: number) => L[Math.floor(r(k) * L.length)];
+    const ok = pk(["Ricevuto", "Ok, ricevuto", "Va bene", "Ok", "Perfetto, ricevuto"], 1);
+    const giorno = f.slots.length === 2 ? `domenica ${breveDi(f.ds)}` : `domenica ${breveDi(f.ds)} ${quando === "mattina" ? "mattina" : "sera"}`;
     const risposta = chiSost
-      ? `✅ Ok ${first(chi)}, domenica ${breveDi(f.ds)} (${quando}) ti sostituisce ${first(chiSost)}. Turni aggiornati nel gestionale.`
-      : `⚠️ Ok ${first(chi)}, ma per domenica ${breveDi(f.ds)} (${quando}) non c'è nessun sostituto disponibile. ${first(T.jolly)}, ci pensi tu?`;
-    // Modalità silenziosa (scelta di Beniamin): il bot legge e aggiorna il gestionale ma non scrive nel gruppo,
-    // a meno che in config_privata ci sia RISPOSTE = "si".
+      ? `${ok} ${first(chi)} 👍 ` + pk([`${giorno[0].toUpperCase() + giorno.slice(1)} va ${first(chiSost)}`, `${giorno[0].toUpperCase() + giorno.slice(1)} ti sostituisce ${first(chiSost)}`, `Al posto tuo ${giorno} c'è ${first(chiSost)}`], 2)
+        + (scambio ? pk([`, e domenica ${breveDi(scambio)} vai tu al posto suo.`, `. In cambio domenica ${breveDi(scambio)} tocca a te.`, `, e il ${breveDi(scambio)} fai tu il suo turno.`], 3) : ".")
+      : `${ok} ${first(chi)}. Per ${giorno} però non c'è nessuno libero, ${first(T.jolly)} ci pensi tu?`;
     if (env.RISPOSTE !== "si") return json({ ok: true, cambio: f, inviato: false, risposta });
     const out = await invia(env.GREEN_CHAT, risposta, md.idMessage || ev.idMessage);
     return json({ ok: true, cambio: f, inviato: out.ok });
