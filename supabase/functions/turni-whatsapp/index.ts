@@ -51,7 +51,34 @@ function seme(str: string) {
   };
 }
 
-function messaggio(T: Turni, off: number, B: Blocco[]): string {
+type Evento = { name?: string; start?: string; end?: string; notes?: string; place?: string };
+// Eventi del gestionale che cadono in un mese (da `da` in poi), come righe per il messaggio: "• Sabato 12 Dic, ore 17: 🎄 Concerto di Natale (Edo)".
+function righeEventi(EV: Evento[] | undefined, T: Turni, anno: number, mo: number, da = ""): string[] {
+  const nomi = [...(T.persone || []), T.jolly].filter(Boolean).map((n) => first(n));
+  const mm = `${anno}-${String(mo + 1).padStart(2, "0")}`;
+  return (EV || [])
+    .filter((e) => e.start && e.start.slice(0, 7) <= mm && (e.end || e.start).slice(0, 7) >= mm && (e.end || e.start).slice(0, 10) >= da)
+    .sort((a, b) => String(a.start).localeCompare(String(b.start)))
+    .map((e) => {
+      const ds = String(e.start).slice(0, 10) < `${mm}-01` ? `${mm}-01` : String(e.start).slice(0, 10);
+      const d = new Date(ds + "T12:00Z");
+      const gg = d.toLocaleDateString("it-IT", { weekday: "long", timeZone: "UTC" });
+      const mese = d.toLocaleDateString("it-IT", { month: "long", timeZone: "UTC" });
+      const note = String(e.notes || "");
+      const oraM = String(e.start).match(/T(\d{2}):(\d{2})/) || note.match(/\bore\s+(\d{1,2})(?:[:.](\d{2}))?/i);
+      const ora = oraM ? ` ore ${+oraM[1]}${oraM[2] && oraM[2] !== "00" ? ":" + oraM[2] : ""}` : "";
+      const chiM = note.match(/al\s+ledwall\s*:?\s*([\p{L}]+)/iu);
+      const chi = chiM && nomi.some((n) => n.toLowerCase() === chiM[1].toLowerCase()) ? ` (${chiM[1]})` : "";
+      const nome = String(e.name || "Evento").split(/\s+[–-]\s+/)[0].trim();
+      const br = (x: string) => { const y = new Date(x.slice(0, 10) + "T12:00Z"); const m = y.toLocaleDateString("it-IT", { month: "long", timeZone: "UTC" }); return `${y.getUTCDate()} ${m[0].toUpperCase() + m.slice(1, 3)}`; };
+      const quando = e.end && e.end.slice(0, 10) > String(e.start).slice(0, 10)
+        ? `${br(String(e.start))} → ${br(e.end)}`
+        : `${gg[0].toUpperCase() + gg.slice(1)} ${d.getUTCDate()} ${mese[0].toUpperCase() + mese.slice(1, 3)}`;
+      return `• ${quando}${ora ? "," + ora : ""}: ${nome}${chi}`;
+    });
+}
+
+function messaggio(T: Turni, off: number, B: Blocco[], EV?: Evento[]): string {
   const oggi = new Date(new Date().toLocaleString("en-US", { timeZone: "Europe/Rome" }));
   const d = new Date(Date.UTC(oggi.getFullYear(), oggi.getMonth() + off, 1, 12));
   const mo = d.getUTCMonth();
@@ -68,8 +95,11 @@ function messaggio(T: Turni, off: number, B: Blocco[]): string {
     d.setUTCDate(d.getUTCDate() + 7);
   }
   // Testo un po' diverso ogni mese (scelta di Beniamin: non deve sembrare un bot). Il seme dipende dal mese, così l'anteprima coincide con l'invio.
+  const anno = new Date(Date.UTC(oggi.getFullYear(), oggi.getMonth() + off, 1, 12)).getUTCFullYear();
+  const ev = righeEventi(EV, T, anno, mo);
   const r = seme(`${d.getUTCFullYear()}-${mo}`);
   const pick = <X,>(L: X[], k: number) => L[Math.floor(r(k) * L.length)];
+  const titoloEv = pick(["Eventi del mese:", `In più a ${mese}:`, "Da segnare anche:"], 5);
   const saluto = pick(["Buongiorno", "Buongiorno a tutti", "Ciao ragazzi", "Buondì", "Ciao a tutti", "Buongiorno ragazzi"], 1);
   const intro = pick([
     `ecco i turni di ${mese}`, `questi sono i turni di ${mese}`, `vi mando i turni di ${mese}`,
@@ -80,11 +110,11 @@ function messaggio(T: Turni, off: number, B: Blocco[]): string {
     "Chi non può, avvisi appena lo sa 🙏", "Se c'è qualche problema, scrivete qui 👍", "Se non ci siete, fatelo sapere per tempo 🙏",
   ], 3);
   const punto = pick([",", "!", ","], 4);
-  return `${saluto}${punto} ${punto === "!" ? intro[0].toUpperCase() + intro.slice(1) : intro}:\n\n${righe.join("\n")}\n\n${fine}`;
+  return `${saluto}${punto} ${punto === "!" ? intro[0].toUpperCase() + intro.slice(1) : intro}:\n\n${righe.join("\n")}\n\n` + (ev.length ? `${titoloEv}\n${ev.join("\n")}\n\n` : "") + fine;
 }
 
 // Comando "!Turni": le domeniche che restano nel mese (da oggi); se non ne resta nessuna, il mese dopo.
-function rimanenti(T: Turni, B: Blocco[]): string {
+function rimanenti(T: Turni, B: Blocco[], EV?: Evento[]): string {
   const oggi = new Date(new Date().toLocaleString("en-US", { timeZone: "Europe/Rome" }));
   const giorno = (k: number) => new Date(Date.UTC(oggi.getFullYear(), oggi.getMonth(), oggi.getDate() + k, 12));
   let d = giorno(0);
@@ -109,7 +139,9 @@ function rimanenti(T: Turni, B: Blocco[]): string {
     ? pick([`ecco i turni di ${mese}`, `questi sono i turni di ${mese}`], 2)
     : righe.length === 1 ? pick([`a ${mese} resta solo questa domenica`, `ecco l'ultimo turno di ${mese}`], 2)
     : pick([`ecco i turni che restano a ${mese}`, `questi sono i prossimi turni di ${mese}`, `ecco come siamo messi per il resto di ${mese}`], 2);
-  return `${saluto}, ${intro}:\n\n${righe.join("\n")}`;
+  const da = `${oggi.getFullYear()}-${String(oggi.getMonth() + 1).padStart(2, "0")}-${String(oggi.getDate()).padStart(2, "0")}`;
+  const ev = righeEventi(EV, T, giorno(0).getUTCFullYear() + (fineMese && mo === 0 ? 1 : 0), mo, da);
+  return `${saluto}, ${intro}:\n\n${righe.join("\n")}` + (ev.length ? `\n\n${pick(["Eventi:", `In più a ${mese}:`, "Da segnare anche:"], 5)}\n${ev.join("\n")}` : "");
 }
 
 const ROME = () => new Date(new Date().toLocaleString("en-US", { timeZone: "Europe/Rome" }));
@@ -237,7 +269,7 @@ Deno.serve(async (req) => {
       const { data: rc } = await sb.from("condiviso").select("data").eq("id", "main").maybeSingle();
       if (!rc?.data?.turni) return json({ errore: "turni non trovati" }, 500);
       await sb.from("config_privata").upsert({ chiave: "ULTIMO_COMANDO", valore: String(Date.now()) });
-      const out = await invia(env.GREEN_CHAT, rimanenti(rc.data.turni as Turni, await caricaBlocchi()));
+      const out = await invia(env.GREEN_CHAT, rimanenti(rc.data.turni as Turni, await caricaBlocchi(), rc.data.events));
       return json({ ok: true, comando: "turni", inviato: out.ok });
     }
     const assenza = ASSENZA.test(testo), offerta = !assenza && OFFERTA.test(testo);
@@ -378,7 +410,7 @@ Deno.serve(async (req) => {
   if (!env.GREEN_CHAT && azione !== "anteprima") return json({ errore: "GREEN_CHAT non impostato" }, 400);
   const { data, error } = await sb.from("condiviso").select("data").eq("id", "main").maybeSingle();
   if (error || !data?.data?.turni) return json({ errore: error?.message || "turni non trovati" }, 500);
-  const testo = messaggio(data.data.turni as Turni, mese, await caricaBlocchi());
+  const testo = messaggio(data.data.turni as Turni, mese, await caricaBlocchi(), data.data.events);
   if (azione === "anteprima") return json({ testo });
 
   let chatId = env.GREEN_CHAT;
