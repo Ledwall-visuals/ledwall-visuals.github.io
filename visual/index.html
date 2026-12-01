@@ -25,8 +25,10 @@ header small{color:var(--mute)}
 main{padding:8px max(3vw,14px) 40px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:14px}
 section{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px}
 h2{font-size:15px;margin:0 0 10px;color:var(--acc);font-weight:650}
-.fx{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-.fx button{text-align:left;padding:10px;min-height:56px}
+.fx{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px}
+.fx button{text-align:left;padding:8px 10px;min-height:52px}
+.ly{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) 44px;gap:6px;align-items:center;margin:6px 0}
+.ly button{padding:0}
 .fx button b{display:block;font-size:15px}.fx button span{font-size:13px;color:var(--mute)}
 button,select,input[type=text]{font:inherit;font-size:16px;color:var(--ink);background:#0f201d;border:1px solid var(--line);border-radius:8px;min-height:44px;padding:0 12px}
 button{cursor:pointer}
@@ -68,8 +70,19 @@ input[type=range]{width:100%;accent-color:var(--acc);height:32px}
 </div>
 <main>
   <section>
-    <h2>Effetto</h2>
+    <h2>Look</h2>
     <div class="fx" id="fx"></div>
+    <div class="bar"><button id="vari">Altra variazione</button><span class="hint" id="lookName" style="margin:0"></span></div>
+  </section>
+  <section>
+    <h2>Livelli</h2>
+    <div class="row" style="grid-template-columns:7.5em minmax(0,1fr)"><label for="bg">Sfondo</label><select id="bg"></select></div>
+    <div id="layers"></div>
+    <button id="addL" style="margin-top:6px">Aggiungi livello</button>
+    <h2 style="margin-top:14px">Finitura</h2>
+    <div class="row"><label for="grain">Grana</label><input type="range" id="grain" min="0" max="1" step="0.05"><output id="grainO"></output></div>
+    <div class="row"><label for="vign">Vignetta</label><input type="range" id="vign" min="0" max="1" step="0.05"><output id="vignO"></output></div>
+    <div class="row"><label for="vint">Vintage</label><input type="range" id="vint" min="0" max="1" step="0.05"><output id="vintO"></output></div>
   </section>
   <section>
     <h2>Colori</h2>
@@ -87,8 +100,7 @@ input[type=range]{width:100%;accent-color:var(--acc);height:32px}
     <div class="row"><label for="ints">Intensità</label><input type="range" id="ints" min="0.3" max="1.6" step="0.05"><output id="intsO"></output></div>
     <div class="row"><label for="dens">Quantità</label><input type="range" id="dens" min="0.4" max="1.8" step="0.05"><output id="densO"></output></div>
     <div class="row"><label for="dur">Durata loop</label><input type="range" id="dur" min="8" max="30" step="1"><output id="durO"></output></div>
-    <div class="row"><label for="seed">Variante</label><input type="range" id="seed" min="1" max="40" step="1"><output id="seedO"></output></div>
-  </section>
+      </section>
   <section>
     <h2>Foto da internet</h2>
     <div class="kw"><input type="text" id="imgQ" placeholder="es. cielo stellato, montagne, alba" enterkeyhint="search"><button id="imgGo">Cerca</button></div>
@@ -100,7 +112,7 @@ input[type=range]{width:100%;accent-color:var(--acc);height:32px}
     <div class="row"><label for="imgA">Luce foto</label><input type="range" id="imgA" min="0.1" max="1" step="0.05"><output id="imgAO"></output></div>
     <div class="row" style="grid-template-columns:7.5em minmax(0,1fr)"><label for="imgM">Posizione</label>
       <select id="imgM"><option value="0">Su tutto il ledwall</option><option value="1">Solo al centro (3 file)</option></select></div>
-    <label class="chk"><input type="checkbox" id="casoFoto" checked> "A caso" sceglie anche una foto</label>
+    <label class="chk"><input type="checkbox" id="casoFoto" checked> "A caso" può usare anche una foto</label>
     <div id="imgMsg" class="hint"></div>
     <details style="margin-top:8px"><summary class="hint" style="cursor:pointer">Chiave foto</summary>
       <div class="row" style="grid-template-columns:7.5em minmax(0,1fr)"><label for="imgProv">Archivio</label>
@@ -112,7 +124,7 @@ input[type=range]{width:100%;accent-color:var(--acc);height:32px}
   <section>
     <h2>Parole chiave</h2>
     <div class="kw"><input type="text" id="kw" placeholder="es. luce oro calmo" enterkeyhint="go"><button id="kwGo">Applica</button></div>
-    <p class="hint">Capisce effetti (luce, nebbia, polvere, fili), colori (harvest, oro, blu, viola, rosso, natale, bianco, notte, caldo, freddo) e ritmo (calmo, lento, veloce, energico, forte, delicato).</p>
+    <p class="hint">Capisce look (luce, nebbia, polvere, fili, aurora, bokeh, raggi, onde, cerchi, stelle, geometrie, light leak), colori (harvest, oro, blu, viola, rosso, natale, bianco, notte, caldo, freddo) e ritmo (calmo, lento, veloce, energico, forte, delicato).</p>
   </section>
   <section>
     <h2>Chiedi all'AI</h2>
@@ -149,12 +161,24 @@ If you want to offset all timestamps of a track such that the first one is zero,
 </script>
 <script>
 {
-const W=9984,H=1152,CX=4608;
-const FX=[
- {id:0,n:'Fasci di luce',d:'Fari dall\'alto che ondeggiano'},
- {id:1,n:'Nebbia',d:'Fumo morbido che respira'},
- {id:2,n:'Polvere dorata',d:'Particelle che salgono'},
- {id:3,n:'Fili',d:'Linee che ondeggiano'}];
+const W=9984,H=1152,CX=4608,ML=4;
+// generatori (livelli di luce)
+const GEN=['Fasci di luce','Nebbia','Polvere','Fili','Aurora','Bokeh','Raggi','Onde','Cerchi','Stelle','Geometrie','Light leak'];
+const BGS=['Alone al centro','Sfumato verticale','Fumo','Onde morbide','Tinta unita'];
+// look pronti: bg + livelli [tipo, intensità, quantità, velocità, colore 0..1]
+const LOOKS=[
+ {n:'Fasci di luce',bg:0,L:[[0,1,1,1,.3],[2,.45,.8,1,.8]]},
+ {n:'Nebbia',bg:2,L:[[1,.6,1,1,.2]]},
+ {n:'Polvere dorata',bg:0,L:[[2,1,1,1,.4],[6,.5,1,1,.2]]},
+ {n:'Fili',bg:0,L:[[3,1,1,1,.5]]},
+ {n:'Aurora',bg:1,L:[[4,1,1,1,.3],[9,.5,1,1,1]]},
+ {n:'Bokeh',bg:0,L:[[5,.9,1,1,.5],[2,.35,.7,1,.9]]},
+ {n:'Raggi',bg:0,L:[[6,1,1,1,.3],[1,.35,1,1,.7]]},
+ {n:'Onde',bg:3,L:[[7,.9,1,1,.4]]},
+ {n:'Cerchi',bg:0,L:[[8,.8,1,1,.4],[9,.4,1,1,1]]},
+ {n:'Stelle',bg:1,L:[[9,1,1,1,.8],[1,.3,.8,1,.2]]},
+ {n:'Geometrie',bg:0,L:[[10,.8,1,1,.4],[2,.35,.7,1,.9]]},
+ {n:'Light leak',bg:2,L:[[11,.9,1,1,.3],[9,.3,1,1,1]]}];
 const PAL={
  harvest:['#0c1a17','#2f5f57','#d9a43a','#f3ebdc'],
  notte:['#05090c','#142b27','#4f8378','#d9cbb0'],
@@ -164,19 +188,21 @@ const PAL={
  rosso:['#100404','#4a0d0d','#e0463a','#ffd9c9'],
  natale:['#04100a','#0f3a24','#c9302c','#f6e7b0'],
  bianco:['#1a1a1c','#6b6f78','#e9eef5','#ffffff']};
-const KW={luce:{fx:0},luci:{fx:0},fasci:{fx:0},fari:{fx:0},nebbia:{fx:1},fumo:{fx:1},mist:{fx:1},polvere:{fx:2},particelle:{fx:2},stelle:{fx:2},fili:{fx:3},linee:{fx:3},onde:{fx:3},
+const KW={luce:{look:0},luci:{look:0},fasci:{look:0},fari:{look:0},nebbia:{look:1},fumo:{look:1},polvere:{look:2},particelle:{look:2},fili:{look:3},linee:{look:3},aurora:{look:4},bokeh:{look:5},raggi:{look:6},sole:{look:6},onde:{look:7},acqua:{look:7},cerchi:{look:8},stelle:{look:9},cielo:{look:9},geometrie:{look:10},geometrico:{look:10},leak:{look:11},
  harvest:{pal:'harvest'},petrolio:{pal:'harvest'},notte:{pal:'notte'},scuro:{pal:'notte'},oro:{pal:'oro'},dorato:{pal:'oro'},caldo:{pal:'oro'},blu:{pal:'blu'},freddo:{pal:'blu'},viola:{pal:'viola'},rosso:{pal:'rosso'},natale:{pal:'natale'},bianco:{pal:'bianco'},pasqua:{pal:'bianco'},
- calmo:{spd:1,ints:0.8},lento:{spd:1},tranquillo:{spd:1,ints:0.8},veloce:{spd:4},energico:{spd:5,ints:1.3},forte:{ints:1.4},delicato:{ints:0.6},morbido:{ints:0.7},tanto:{dens:1.5},poco:{dens:0.6}};
-
-const S={fx:0,c:PAL.harvest.slice(),spd:2,ints:1,dens:1,dur:15,seed:7,pal:'harvest',imgA:.55,imgM:0,img:null};
-try{Object.assign(S,JSON.parse(localStorage.getItem('ledwall-gen')||'{}'))}catch(e){}
-const save=()=>{try{localStorage.setItem('ledwall-gen',JSON.stringify(S))}catch(e){}};
+ calmo:{spd:1,ints:0.8},lento:{spd:1},tranquillo:{spd:1,ints:0.8},veloce:{spd:3},energico:{spd:4,ints:1.3},forte:{ints:1.4},delicato:{ints:0.6},morbido:{ints:0.7},tanto:{dens:1.5},poco:{dens:0.6},vintage:{vint:.7,grain:.5},pellicola:{vint:.6,grain:.6},cinema:{grain:.35,vign:.5}};
+const mkLayers=L=>L.map(([t,i,d,k,c])=>({t,i,d,k,c,s:Math.floor(Math.random()*90)+1}));
+const S={look:0,name:'Fasci di luce',bg:0,layers:mkLayers(LOOKS[0].L),c:PAL.harvest.slice(),pal:'harvest',spd:1,ints:1,dens:1,dur:15,grain:.15,vign:.3,vint:0,imgA:.55,imgM:0,img:null};
+try{const o=JSON.parse(localStorage.getItem('ledwall-gen2')||'{}');if(Array.isArray(o.layers))Object.assign(S,o);}catch(e){}
+const save=()=>{try{localStorage.setItem('ledwall-gen2',JSON.stringify(S))}catch(e){}};
 
 const VS='attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}';
 const FS=`precision highp float;
-uniform vec2 uRes,uOff;uniform float uScale,uTh,uK,uInt,uDen,uSeed,uFx,uMask,uGrid,uGuide;
+uniform vec2 uRes,uOff;uniform float uScale,uTh,uSpd,uInt,uDen,uBg,uMask,uGrid,uGuide,uGrain,uVign,uVint;
+uniform float uL[${ML*6}];
 uniform vec3 uC0,uC1,uC2,uC3;
 uniform sampler2D uImg;uniform float uHasImg,uImgA,uImgM;uniform vec2 uImgSz;
+const float TAU=6.2831853;
 vec4 mod289(vec4 x){return x-floor(x*(1./289.))*289.;}
 float mod289(float x){return x-floor(x*(1./289.))*289.;}
 vec4 perm(vec4 x){return mod289(((x*34.)+1.)*x);}
@@ -195,124 +221,127 @@ vec4 ip=vec4(1./294.,1./49.,1./7.,0.);vec4 p0=grad4(j0,ip);vec4 p1=grad4(j1.x,ip
 vec4 nr=tis(vec4(dot(p0,p0),dot(p1,p1),dot(p2,p2),dot(p3,p3)));p0*=nr.x;p1*=nr.y;p2*=nr.z;p3*=nr.w;p4*=tis(dot(p4,p4));
 vec3 m0=max(.6-vec3(dot(x0,x0),dot(x1,x1),dot(x2,x2)),0.);vec2 m1=max(.6-vec2(dot(x3,x3),dot(x4,x4)),0.);m0=m0*m0;m1=m1*m1;
 return 49.*(dot(m0*m0,vec3(dot(p0,x0),dot(p1,x1),dot(p2,x2)))+dot(m1*m1,vec2(dot(p3,x3),dot(p4,x4))));}
-float h1(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7))+uSeed*13.7)*43758.5453);}
-// rumore che torna uguale alla fine del loop: si gira in cerchio nella 4a dimensione
-float ln(vec2 q,float a,float r){return sn(vec4(q,cos(a)*r+uSeed,sin(a)*r));}
-float fbm(vec2 q,float a){float s=0.,w=.5;for(int i=0;i<4;i++){s+=w*ln(q,a,.6);q=q*2.03+vec2(17.3,9.1);w*=.5;}return s;}
+float hs(vec2 p,float s){return fract(sin(dot(p,vec2(127.1,311.7))+s*13.7)*43758.5453);}
+// rumore che si richiude a fine loop: giro in cerchio nella 4a dimensione
+float ln(vec2 q,float a,float r,float s){return sn(vec4(q,cos(a)*r+s*1.7,sin(a)*r));}
+float fbm(vec2 q,float a,float s){float t=0.,w=.5;for(int i=0;i<4;i++){t+=w*ln(q,a,.6,s);q=q*2.03+vec2(17.3,9.1);w*=.5;}return t;}
+float fbm3(vec2 q,float a,float s){float t=0.,w=.5;for(int i=0;i<3;i++){t+=w*ln(q,a,.6,s);q=q*2.03+vec2(17.3,9.1);w*=.5;}return t;}
 
-vec3 beams(vec2 p,float a){
- vec3 col=mix(uC0,uC1,smoothstep(-.6,.7,p.y)*.55);
- float haze=.55+.45*fbm(p*vec2(1.2,2.)+vec2(0.,.3),a);
- vec3 acc=vec3(0.);
- for(int i=0;i<13;i++){
-  float fi=float(i)-6.;
-  float hs=h1(vec2(fi,3.));
-  vec2 src=vec2(fi*.72*uDen+(hs-.5)*.2,-.62);
-  float ang=fi*.045+.38*sin(a+hs*6.283+fi*.6)*(.6+.4*hs);
-  vec2 d=vec2(sin(ang),cos(ang));
-  vec2 v=p-src;float al=dot(v,d);float pe=abs(v.x*d.y-v.y*d.x);
-  float w=.018+al*.15;
-  float b=exp(-pe*pe/(w*w))*smoothstep(0.,.25,al)*exp(-al*.9);
-  float core=exp(-pe*pe/(w*w*.08))*smoothstep(0.,.1,al)*exp(-al*2.2);
-  vec3 bc=mix(uC2,uC3,step(.5,fract(hs*7.)));
-  acc+=bc*(b*haze*.75+core*.35);
- }
- col+=acc*uInt;
- col+=uC2*exp(-pow(p.y-.55,2.)*30.)*.12*uInt;
- return col;}
-
-vec3 mist(vec2 p,float a){
- vec2 q=p*vec2(.5,.8)*uDen;
- vec2 w=vec2(fbm(q+vec2(1.7,9.2),a),fbm(q+vec2(8.3,2.8),a+1.));
- float f=fbm(q+w*1.,a);
- float g=fbm(q*1.8-w,a+2.);
- vec3 col=mix(uC0,uC1,smoothstep(-.45,.55,f));
- col=mix(col,uC2,smoothstep(.2,.75,g)*.45*uInt);
- col+=uC3*pow(smoothstep(.35,.9,f*g*2.2+.2),2.)*.35*uInt;
- col+=uC2*exp(-dot(p*vec2(.32,1.4),p*vec2(.32,1.4)))*.18*uInt;
- return col;}
-
-vec3 dust(vec2 p,float a){
- vec3 col=mix(uC0,uC1,exp(-dot(p*vec2(.22,1.1),p*vec2(.22,1.1))));
- float t=a/6.2831853;
- for(int L=0;L<3;L++){
-  float fl=float(L);
-  float s=(9.+fl*7.)*uDen;
-  float per=floor(s*1.6);
-  vec2 q=p*s;q.y+=t*per*(1.+floor(fl*.5));
-  vec2 c=floor(q);vec2 f=fract(q);
-  vec2 cw=vec2(c.x,mod(c.y,per));
-  float hh=h1(cw+fl*31.);
-  if(hh>.7){
-   vec2 o=vec2(h1(cw+7.),h1(cw+19.));
-   vec2 pp=.3+.4*o+vec2(.06*sin(a*2.+hh*40.),0.);
-   float d=length(f-pp);
-   float r=.05+.06*(1.-fl/3.);
-   float tw=.55+.45*sin(a*3.+hh*80.);
-   float g=exp(-d*d/(r*r))+.3*exp(-d*d/(r*r*3.));
-   col+=mix(uC2,uC3,o.x)*g*tw*(.5+.35*fl)*uInt;
-  }}
- float ray=0.;
- for(int i=0;i<5;i++){float fi=float(i)-2.;float ang=fi*.28+.08*sin(a+fi);vec2 d=vec2(sin(ang),cos(ang));vec2 v=p-vec2(0.,-.7);float pe=abs(v.x*d.y-v.y*d.x);ray+=exp(-pe*pe/.02)*exp(-length(v)*.7);}
- col+=uC2*ray*.12*uInt;
- return col;}
-
-vec3 lines(vec2 p,float a){
- vec3 col=mix(uC0,uC1,exp(-dot(p*vec2(.25,1.5),p*vec2(.25,1.5)))*.6);
- for(int i=0;i<14;i++){
-  float fi=float(i);float hs=h1(vec2(fi,11.));
-  float env=.55+.45*exp(-p.x*p.x*.12);
-  float y=(fi/13.-.5)*.55*uDen;
-  y+=env*(.09*sin(p.x*(.9+hs*.6)+a+hs*6.3)+.05*sin(p.x*(2.1+hs)-a*2.+fi)+.03*ln(vec2(p.x*.6,fi),a,.5));
-  float dy=abs(p.y-y);
-  float w=.0028+.002*hs;
-  float l=exp(-dy*dy/(w*w))+.35*exp(-dy*dy/(w*w*40.));
-  col+=mix(uC2,uC3,smoothstep(-3.,3.,p.x+hs*2.))*l*(.35+.25*hs)*uInt;
- }
- return col;}
-
+float gBeams(vec2 p,float a,float d,float s){
+ float haze=.55+.45*ln(p*vec2(1.2,2.),a,.6,s);float acc=0.;
+ for(int i=0;i<13;i++){float fi=float(i)-6.;float h=hs(vec2(fi,3.),s);
+  vec2 src=vec2(fi*.72*d+(h-.5)*.2,-.62);float ang=fi*.045+.38*sin(a+h*TAU+fi*.6)*(.6+.4*h);
+  vec2 dv=vec2(sin(ang),cos(ang));vec2 v=p-src;float al=dot(v,dv);float pe=abs(v.x*dv.y-v.y*dv.x);float w=.018+al*.15;
+  acc+=exp(-pe*pe/(w*w))*smoothstep(0.,.25,al)*exp(-al*.9)*haze*.75+exp(-pe*pe/(w*w*.08))*smoothstep(0.,.1,al)*exp(-al*2.2)*.35;}
+ return acc;}
+float gMist(vec2 p,float a,float d,float s){vec2 q=p*vec2(.5,.8)*d;vec2 w=vec2(fbm3(q+vec2(1.7,9.2),a,s),fbm3(q+vec2(8.3,2.8),a,s+1.));
+ return pow(smoothstep(-.1,.75,fbm3(q+w,a,s+2.)),1.6);}
+float gDust(vec2 p,float a,float d,float s){float t=a/TAU,acc=0.;
+ for(int L=0;L<3;L++){float fl=float(L);float sc=(9.+fl*7.)*d;float per=floor(sc*1.6);
+  vec2 q=p*sc;q.y+=t*per;vec2 c=floor(q);vec2 f=fract(q);vec2 cw=vec2(c.x,mod(c.y,per));float h=hs(cw+fl*31.,s);
+  if(h>.7){vec2 o=vec2(hs(cw+7.,s),hs(cw+19.,s));vec2 pp=.3+.4*o+vec2(.06*sin(a*2.+h*40.),0.);float dd=length(f-pp);float r=.05+.06*(1.-fl/3.);
+   acc+=(exp(-dd*dd/(r*r))+.3*exp(-dd*dd/(r*r*3.)))*(.55+.45*sin(a*3.+h*80.))*(.5+.35*fl);}}
+ return acc;}
+float gLines(vec2 p,float a,float d,float s){float acc=0.;
+ for(int i=0;i<14;i++){float fi=float(i);float h=hs(vec2(fi,11.),s);float env=.55+.45*exp(-p.x*p.x*.12);
+  float y=(fi/13.-.5)*.55*d+env*(.09*sin(p.x*(.9+h*.6)+a+h*6.3)+.05*sin(p.x*(2.1+h)-a*2.+fi)+.03*ln(vec2(p.x*.6,fi),a,.5,s));
+  float dy=abs(p.y-y);float w=.0028+.002*h;acc+=(exp(-dy*dy/(w*w))+.35*exp(-dy*dy/(w*w*40.)))*(.35+.25*h);}
+ return acc;}
+float gAurora(vec2 p,float a,float d,float s){float acc=0.;
+ for(int i=0;i<3;i++){float fi=float(i);float y0=-.05+fi*.1+.12*ln(vec2(p.x*.22*d+fi*5.,fi),a,.5,s);
+  float dy=p.y-y0;float band=dy<0.?exp(dy*5.5):exp(-dy*dy/.004);
+  float st=.5+.5*ln(vec2(p.x*9.*d,fi*3.),a,.9,s+fi);float fold=.5+.5*ln(vec2(p.x*.9*d,fi+7.),a,.6,s);
+  acc+=band*pow(st,2.5)*fold*(.9-fi*.2);}
+ return acc*1.6;}
+float gBokeh(vec2 p,float a,float d,float s){float acc=0.;vec2 q=p*2.6*d;vec2 c=floor(q);
+ for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){vec2 cc=c+vec2(float(i),float(j));float h=hs(cc,s);if(h<.45)continue;
+  vec2 o=vec2(hs(cc+3.,s),hs(cc+9.,s));vec2 ctr=cc+.5+.35*vec2(sin(a+h*TAU),cos(a+o.x*TAU))*(o-.5)*2.;
+  float r=.25+.25*o.y;float dd=length(q-ctr);float disc=smoothstep(r,r*.8,dd)*.45+smoothstep(r*.75,r,dd)*smoothstep(r*1.05,r,dd)*.35;
+  acc+=disc*(.5+.5*sin(a+h*20.));}
+ return acc;}
+float gRays(vec2 p,float a,float d,float s){vec2 v=p-vec2(0.,-.75);float an=atan(v.x,v.y);
+ float r=ln(vec2(an*5.*d,0.),a,.7,s)*.6+ln(vec2(an*13.*d,3.),a,.7,s+2.)*.4;return pow(max(r+.15,0.),2.)*2.2*exp(-length(v)*.45);}
+float gWaves(vec2 p,float a,float d,float s){float acc=0.;
+ for(int i=0;i<3;i++){float fi=float(i);float v=sin(p.x*(1.6+fi*.5)*d+2.2*ln(p*.4+fi,a,.6,s)+p.y*(3.+fi)+fi*2.);acc+=pow(.5+.5*v,28.)*(.55-fi*.12);}
+ return acc;}
+float gRings(vec2 p,float a,float d,float s){float r=length(p*vec2(1.,1.15));float f=fract(r*1.6*d-a/TAU+hs(vec2(1.),s));
+ return exp(-pow((f-.5)/.035,2.))*exp(-r*.35)*(.7+.3*ln(p*1.5,a,.5,s));}
+float gStars(vec2 p,float a,float d,float s){float acc=0.;
+ for(int L=0;L<2;L++){float fl=float(L);vec2 q=p*(38.+fl*30.)*d;vec2 c=floor(q);vec2 f=fract(q);float h=hs(c+fl*7.,s);
+  if(h>.86){vec2 pp=.2+.6*vec2(hs(c+2.,s),hs(c+5.,s));float dd=length(f-pp);float tw=.35+.65*pow(.5+.5*sin(a*(1.+floor(h*3.))+h*90.),3.);
+   acc+=(exp(-dd*dd/.02)*1.4+.2*exp(-dd*dd/.08))*tw*(1.-fl*.4);}}
+ return acc;}
+float gGeo(vec2 p,float a,float d,float s){float an=.12*sin(a)+hs(vec2(4.),s)*.8;mat2 R=mat2(cos(an),-sin(an),sin(an),cos(an));
+ vec2 q=R*p*2.2*d;float g1=abs(fract(q.x+q.y*.577)-.5),g2=abs(fract(q.x-q.y*.577)-.5),g3=abs(fract(q.y*1.155)-.5);
+ float l=exp(-pow(min(min(g1,g2),g3)/.018,2.));float pulse=.5+.5*sin(a*2.-length(p)*2.5);return l*pulse*exp(-length(p)*.35)*.9;}
+float gLeak(vec2 p,float a,float d,float s){float acc=0.;
+ for(int i=0;i<3;i++){float fi=float(i);float h=hs(vec2(fi,2.),s);vec2 c=vec2(3.6*sin(a+fi*2.1+h*3.),.35*cos(a+fi*1.3));
+  vec2 v=(p-c)*vec2(.7/d,1.8);acc+=exp(-dot(v,v))*(.6+.4*h)*.5;}
+ return acc;}
+float gen(float t,vec2 p,float a,float d,float s){
+ if(t<.5)return gBeams(p,a,d,s);if(t<1.5)return gMist(p,a,d,s);if(t<2.5)return gDust(p,a,d,s);if(t<3.5)return gLines(p,a,d,s);
+ if(t<4.5)return gAurora(p,a,d,s);if(t<5.5)return gBokeh(p,a,d,s);if(t<6.5)return gRays(p,a,d,s);if(t<7.5)return gWaves(p,a,d,s);
+ if(t<8.5)return gRings(p,a,d,s);if(t<9.5)return gStars(p,a,d,s);if(t<10.5)return gGeo(p,a,d,s);return gLeak(p,a,d,s);}
+vec3 bgc(vec2 p,float a){
+ if(uBg<.5)return mix(uC0,uC1,exp(-dot(p*vec2(.24,1.1),p*vec2(.24,1.1)))*.85);
+ if(uBg<1.5)return mix(uC1,uC0,smoothstep(-.5,.5,p.y)*.9+.1);
+ if(uBg<2.5){float f=fbm(p*vec2(.45,.8),a,3.);return mix(uC0,uC1,smoothstep(-.4,.6,f));}
+ if(uBg<3.5){float v=.5+.5*sin(p.x*.8+2.*ln(p*.35,a,.5,5.)+p.y*2.);return mix(uC0,uC1,v*.8);}
+ return uC0;}
 void main(){
  vec2 px=uOff+vec2(gl_FragCoord.x,uRes.y-gl_FragCoord.y)*uScale;
  bool inside=(px.y<768.)||(px.x>=3264.&&px.x<5952.);
  vec2 p=(px-vec2(${CX}.,576.))/1152.;
- float a=uTh*uK;
- vec3 col;
- if(uFx<.5)col=beams(p,a);else if(uFx<1.5)col=mist(p,a);else if(uFx<2.5)col=dust(p,a);else col=lines(p,a);
+ vec3 col=bgc(p,uTh);
  if(uHasImg>.5){
   vec2 box=uImgM<.5?vec2(10752.,1152.):vec2(2688.,1152.);
   float sc=max(box.x/uImgSz.x,box.y/uImgSz.y)*(1.05+.04*sin(uTh));
   vec2 q=(px-vec2(${CX}.,576.))/(uImgSz*sc)+.5;
   float fd=uImgM<.5?1.:smoothstep(.5,.4,abs(q.x-.5));
   vec3 im=texture2D(uImg,clamp(q,0.,1.)).rgb*uImgA*fd;
-  col=1.-(1.-im)*(1.-max(col,0.));
+  col=1.-(1.-im)*(1.-col);
  }
- col=max(col,0.);col=col/(1.+max(col-1.,0.)*.5);
- col+=(h1(gl_FragCoord.xy+fract(uTh))-.5)/255.;
+ for(int i=0;i<${ML};i++){
+  float t=uL[i*6],it=uL[i*6+1];
+  if(it>.001){
+   float v=gen(t,p,uTh*uL[i*6+3]*uSpd,uL[i*6+2]*uDen,uL[i*6+4]);
+   vec3 lc=mix(uC2,uC3,uL[i*6+5]);
+   col=1.-(1.-col)*(1.-clamp(lc*v*it*uInt,0.,.9));
+   col+=lc*max(v*it*uInt-1.,0.)*.15;
+  }}
+ float lum=dot(col,vec3(.299,.587,.114));
+ col=mix(col,mix(vec3(lum),col,.75)*vec3(1.08,1.,.82)+vec3(.035,.02,0.),uVint);
+ col*=1.-uVign*(.75*smoothstep(2.4,4.9,abs(p.x))+.35*smoothstep(.25,.6,abs(p.y)));
+ col+=(hs(gl_FragCoord.xy*.37+uOff,floor(uTh*1000.))-.5)*uGrain*.14;
+ col=col/(1.+max(col-1.,0.)*.5);
+ col+=(hs(gl_FragCoord.xy,fract(uTh))-.5)/255.;
  if(uGrid>.5){vec2 m=mod(px,vec2(192.,384.));if(min(m.x,m.y)<uScale*1.2)col*=.45;}
  if(uGuide>.5&&inside){if(abs(px.x-${CX}.)<uScale*1.5)col=mix(col,vec3(1.,.3,.3),.8);if(abs(px.x-3264.)<uScale*1.5||abs(px.x-5952.)<uScale*1.5)col=mix(col,vec3(1.,.3,.3),.35);}
  if(uMask>.5&&!inside)col=vec3(0.);
  else if(!inside)col*=.25;
  gl_FragColor=vec4(clamp(col,0.,1.),1.);}`;
 
+const IMG={cv:null};
 function mkGL(cv,opt){
  const gl=cv.getContext('webgl',opt);if(!gl)return null;
  const sh=(t,s)=>{const o=gl.createShader(t);gl.shaderSource(o,s);gl.compileShader(o);if(!gl.getShaderParameter(o,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(o));return o};
  const pr=gl.createProgram();gl.attachShader(pr,sh(gl.VERTEX_SHADER,VS));gl.attachShader(pr,sh(gl.FRAGMENT_SHADER,FS));gl.linkProgram(pr);gl.useProgram(pr);
  const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
  const l=gl.getAttribLocation(pr,'a');gl.enableVertexAttribArray(l);gl.vertexAttribPointer(l,2,gl.FLOAT,false,0,0);
- const U={};['uRes','uOff','uScale','uTh','uK','uInt','uDen','uSeed','uFx','uMask','uGrid','uGuide','uC0','uC1','uC2','uC3','uImg','uHasImg','uImgA','uImgM','uImgSz'].forEach(n=>U[n]=gl.getUniformLocation(pr,n));
+ const U={};['uRes','uOff','uScale','uTh','uSpd','uInt','uDen','uBg','uMask','uGrid','uGuide','uGrain','uVign','uVint','uL','uC0','uC1','uC2','uC3','uImg','uHasImg','uImgA','uImgM','uImgSz'].forEach(n=>U[n]=gl.getUniformLocation(pr,n));
  const R={gl,U,cv,tex:null};if(IMG.cv)upTex(R);return R;}
 function upTex(R){const gl=R.gl;if(!R.tex)R.tex=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,R.tex);
  [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T].forEach(k=>gl.texParameteri(gl.TEXTURE_2D,k,gl.CLAMP_TO_EDGE));
  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGB,gl.RGB,gl.UNSIGNED_BYTE,IMG.cv);}
-const IMG={cv:null};
 const hex=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)/255);
 function draw(R,t,o){
  const {gl,U,cv}=R;gl.viewport(0,0,cv.width,cv.height);
  gl.uniform2f(U.uRes,cv.width,cv.height);gl.uniform2f(U.uOff,o.offX||0,o.offY||0);gl.uniform1f(U.uScale,o.scale);
- gl.uniform1f(U.uTh,2*Math.PI*((t/S.dur)%1));gl.uniform1f(U.uK,S.spd);gl.uniform1f(U.uInt,S.ints);gl.uniform1f(U.uDen,S.dens);
- gl.uniform1f(U.uSeed,S.seed);gl.uniform1f(U.uFx,S.fx);gl.uniform1f(U.uMask,o.mask?1:0);gl.uniform1f(U.uGrid,o.grid?1:0);gl.uniform1f(U.uGuide,o.guide?1:0);
+ gl.uniform1f(U.uTh,2*Math.PI*((t/S.dur)%1));gl.uniform1f(U.uSpd,S.spd);gl.uniform1f(U.uInt,S.ints);gl.uniform1f(U.uDen,S.dens);gl.uniform1f(U.uBg,S.bg);
+ gl.uniform1f(U.uGrain,S.grain);gl.uniform1f(U.uVign,S.vign);gl.uniform1f(U.uVint,S.vint);
+ const L=new Float32Array(ML*6);S.layers.slice(0,ML).forEach((l,i)=>L.set([l.t,l.i,l.d,l.k,l.s,l.c],i*6));gl.uniform1fv(U.uL,L);
+ gl.uniform1f(U.uMask,o.mask?1:0);gl.uniform1f(U.uGrid,o.grid?1:0);gl.uniform1f(U.uGuide,o.guide?1:0);
  S.c.forEach((c,i)=>gl.uniform3fv(U['uC'+i],hex(c)));
  const hi=!!(IMG.cv&&R.tex);gl.uniform1f(U.uHasImg,hi?1:0);
  if(hi){gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,R.tex);gl.uniform1i(U.uImg,0);gl.uniform2f(U.uImgSz,IMG.cv.width,IMG.cv.height);gl.uniform1f(U.uImgA,S.imgA);gl.uniform1f(U.uImgM,S.imgM);}
@@ -322,11 +351,11 @@ const $=id=>document.getElementById(id);
 const cv=$('cv'),cvz=$('cvz');
 let P,PZ;
 try{P=mkGL(cv);PZ=mkGL(cvz);}catch(e){$('msg').textContent='Errore grafica: '+e.message;}
-if(!P){$('msg').textContent='Questo browser non ha WebGL: il generatore non può funzionare.';}
+if(!P&&!$('msg').textContent){$('msg').textContent='Questo browser non ha WebGL: il generatore non può funzionare.';}
 function size(){const d=Math.min(devicePixelRatio||1,2);
  const w=Math.min(Math.round(cv.clientWidth*d),2496);cv.width=w;cv.height=Math.round(w*H/W);
  const wz=Math.min(Math.round(cvz.clientWidth*d),1600);cvz.width=wz;cvz.height=Math.round(wz*H/4608);}
-new ResizeObserver(size).observe(cv);
+const ro=new ResizeObserver(size);ro.observe(cv);
 let playing=true,t0=performance.now(),tp=0;
 function frame(now){
  if(playing)tp=((now-t0)/1000)%S.dur;
@@ -339,22 +368,36 @@ requestAnimationFrame(frame);
 $('play').onclick=()=>{playing=!playing;if(playing)t0=performance.now()-tp*1000;$('play').textContent=playing?'Pausa':'Play';};
 $('zoom').onchange=()=>{$('zoomBox').style.display=$('zoom').checked?'block':'none';size();};
 
-$('fx').innerHTML=FX.map(f=>`<button data-fx="${f.id}"><b>${f.n}</b><span>${f.d}</span></button>`).join('');
+// ---------- interfaccia ----------
+$('fx').innerHTML=LOOKS.map((f,i)=>`<button data-look="${i}"><b>${f.n}</b></button>`).join('');
+$('bg').innerHTML=BGS.map((n,i)=>`<option value="${i}">${n}</option>`).join('');
 $('pal').innerHTML=Object.entries(PAL).map(([k,v])=>`<button data-pal="${k}" title="${k}" aria-label="Colori ${k}">${v.map(c=>`<i style="background:${c}"></i>`).join('')}</button>`).join('');
-const sl=[['spd',v=>['','lenta','calma','media','viva','veloce','forte'][v]],['ints',v=>Math.round(v*100)+'%'],['dens',v=>Math.round(v*100)+'%'],['dur',v=>v+' s'],['seed',v=>'#'+v],['imgA',v=>Math.round(v*100)+'%']];
+const pct=v=>Math.round(v*100)+'%';
+const sl=[['spd',v=>['','calma','media','viva','veloce','forte','fortissima'][v]],['ints',pct],['dens',pct],['dur',v=>v+' s'],['imgA',pct],['grain',pct],['vign',pct],['vint',pct]];
+function layersUI(){
+ $('layers').innerHTML=S.layers.map((l,i)=>`<div class="ly"><select data-lt="${i}" aria-label="Livello ${i+1}">${GEN.map((n,j)=>`<option value="${j}"${j===l.t?' selected':''}>${n}</option>`).join('')}</select><input type="range" data-li="${i}" min="0" max="1.5" step="0.05" value="${l.i}" aria-label="Intensità livello ${i+1}"><button data-lx="${i}" aria-label="Togli livello ${i+1}">×</button></div>`).join('');
+ $('addL').disabled=S.layers.length>=ML;}
 function ui(){
- document.querySelectorAll('[data-fx]').forEach(b=>b.classList.toggle('on',+b.dataset.fx===S.fx));
+ document.querySelectorAll('[data-look]').forEach(b=>b.classList.toggle('on',+b.dataset.look===S.look));
  document.querySelectorAll('[data-pal]').forEach(b=>b.classList.toggle('on',b.dataset.pal===S.pal));
- S.c.forEach((c,i)=>$('c'+i).value=c);$('imgM').value=S.imgM;
- sl.forEach(([k,f])=>{$(k).value=S[k];$(k+'O').textContent=f(S[k]);});save();}
-$('fx').onclick=e=>{const b=e.target.closest('[data-fx]');if(b){S.fx=+b.dataset.fx;ui();}};
+ S.c.forEach((c,i)=>$('c'+i).value=c);$('imgM').value=S.imgM;$('bg').value=S.bg;
+ $('lookName').textContent=S.look<0?S.name:'';
+ sl.forEach(([k,f])=>{$(k).value=S[k];$(k+'O').textContent=f(S[k]);});layersUI();save();}
+function setLook(i){const L=LOOKS[i];S.look=i;S.name=L.n;S.bg=L.bg;S.layers=mkLayers(L.L);}
+$('fx').onclick=e=>{const b=e.target.closest('[data-look]');if(b){setLook(+b.dataset.look);ui();}};
+$('vari').onclick=()=>{S.layers.forEach(l=>{l.s=Math.floor(Math.random()*90)+1;});ui();};
+$('bg').onchange=e=>{S.bg=+e.target.value;S.look=-1;ui();};
+$('addL').onclick=()=>{if(S.layers.length<ML){S.layers.push({t:Math.floor(Math.random()*GEN.length),i:.6,d:1,k:1,c:Math.random(),s:Math.floor(Math.random()*90)+1});S.look=-1;S.name='Personalizzato';ui();}};
+$('layers').oninput=e=>{const i=e.target.dataset.li;if(i!==undefined){S.layers[+i].i=+e.target.value;save();}};
+$('layers').onchange=e=>{const i=e.target.dataset.lt;if(i!==undefined){S.layers[+i].t=+e.target.value;S.look=-1;S.name='Personalizzato';ui();}};
+$('layers').onclick=e=>{const i=e.target.dataset.lx;if(i!==undefined){S.layers.splice(+i,1);S.look=-1;S.name='Personalizzato';ui();}};
 $('pal').onclick=e=>{const b=e.target.closest('[data-pal]');if(b){S.pal=b.dataset.pal;S.c=PAL[S.pal].slice();ui();}};
 [0,1,2,3].forEach(i=>$('c'+i).oninput=e=>{S.c[i]=e.target.value;S.pal='';ui();});
 sl.forEach(([k])=>$(k).oninput=e=>{S[k]=+e.target.value;ui();});
 function kw(){const words=$('kw').value.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').split(/[^a-z]+/);let hit=0;
- words.forEach(w=>{const r=KW[w];if(!r)return;hit++;if('fx'in r)S.fx=r.fx;if(r.pal){S.pal=r.pal;S.c=PAL[r.pal].slice();}['spd','ints','dens'].forEach(k=>{if(k in r)S[k]=r[k]});});
+ words.forEach(w=>{const r=KW[w];if(!r)return;hit++;if('look'in r)setLook(r.look);if(r.pal){S.pal=r.pal;S.c=PAL[r.pal].slice();}['spd','ints','dens','vint','grain','vign'].forEach(k=>{if(k in r)S[k]=r[k]});});
  if(!hit){$('msg').textContent='Nessuna parola riconosciuta.';return;}
- S.seed=1+Math.floor(Math.random()*40);ui();$('msg').textContent='';}
+ S.layers.forEach(l=>{l.s=Math.floor(Math.random()*90)+1;});ui();$('msg').textContent='';}
 $('kwGo').onclick=kw;$('kw').onkeydown=e=>{if(e.key==='Enter')kw();};
 ui();
 
@@ -366,11 +409,13 @@ $('aiProv').value=AI.prov;$('aiKey').value=mask(AI.key);
 const aiStatus=()=>{$('aiMsg').textContent=AI.key?('AI attiva: '+(AI.prov==='gemini'?'Gemini':'Claude')+'. Descrivi il visual che vuoi.'):'Per usarla apri "Chiave AI" qui sotto e incolla la tua chiave.';};aiStatus();
 $('aiSave').onclick=()=>{const k=$('aiKey').value.trim();AI.prov=$('aiProv').value;if(k&&!k.startsWith('••'))AI.key=k;if(!k)AI.key='';AI.model='';
  try{localStorage.setItem(AK,JSON.stringify(AI))}catch(e){}$('aiKey').value=mask(AI.key);aiStatus();};
-const SYS=`Sei il regista luci di una chiesa (stile "Harvest": petrolio scuro #0c1a17, verde #2f5f57, senape #d9a43a, panna #f3ebdc). Scegli i parametri di uno sfondo animato per un ledwall molto largo (9984x1152) dietro ai testi dei canti. Rispondi SOLO con JSON:
-{"fx":0,"colors":["#fondo","#medio","#luce","#riflesso"],"spd":2,"ints":1,"dens":1,"dur":15,"seed":7,"foto":"cielo stellato","nota":"una frase in italiano su cosa hai scelto"}
-fx: 0 fasci di luce dall'alto, 1 nebbia/fumo morbido, 2 polvere dorata/particelle che salgono, 3 fili/linee che ondeggiano.
-colors: fondo molto scuro (i testi devono leggersi sopra), medio poco piu chiaro, luce = colore principale delle luci, riflesso = colore chiaro secondario.
-spd 1-6 = cicli per loop (1 calmissimo, 6 veloce). ints 0.3-1.6 = luminosita. dens 0.4-1.8 = quantita. dur 8-30 = secondi del loop. seed 1-40 = variante. foto = 2-4 parole in italiano per cercare una foto di sfondo adatta (natura, cielo, luce; niente persone), oppure "" se e meglio senza foto. Per il culto preferisci movimenti calmi.`;
+const SYS=`Sei il regista luci di una chiesa (stile "Harvest": petrolio scuro #0c1a17, verde #2f5f57, senape #d9a43a, panna #f3ebdc). Componi uno sfondo animato per un ledwall molto largo (9984x1152) dietro ai testi dei canti, combinando livelli di luce sopra uno sfondo. Rispondi SOLO con JSON:
+{"nome":"titolo breve","bg":0,"livelli":[{"t":0,"i":0.8,"d":1,"k":1,"c":0.3}],"colors":["#fondo","#medio","#luce","#riflesso"],"spd":1,"ints":1,"dens":1,"dur":15,"grana":0.2,"vignetta":0.3,"vintage":0,"foto":"cielo stellato","nota":"una frase in italiano su cosa hai scelto"}
+bg (sfondo): 0 alone al centro, 1 sfumato verticale, 2 fumo, 3 onde morbide, 4 tinta unita.
+livelli: da 1 a 4, ognuno con t = tipo: 0 fasci di luce dall'alto, 1 nebbia, 2 polvere/particelle che salgono, 3 fili ondeggianti, 4 aurora, 5 bokeh (cerchi sfocati), 6 raggi dal centro in alto, 7 onde di luce, 8 cerchi concentrici che si allargano, 9 stelle che brillano, 10 geometrie (reticolo di triangoli), 11 light leak (macchie di luce calda che scorrono). i = intensita 0.2-1.5, d = densita 0.5-1.6, k = velocita 1 o 2, c = colore 0 (luce) ... 1 (riflesso).
+colors: fondo molto scuro (i testi devono leggersi sopra), medio poco piu chiaro, luce = colore principale, riflesso = colore chiaro secondario.
+spd 1-6 moltiplica la velocita. ints 0.3-1.6, dens 0.4-1.8, dur 8-30 secondi del loop. grana/vignetta/vintage 0-1 = finitura.
+foto = 2-4 parole in italiano per cercare una foto di sfondo adatta (natura, cielo, luce; niente persone), oppure "" se e meglio senza. Per il culto preferisci movimenti calmi. Sii creativo e vario.`;
 async function gemModel(){
  if(AI.model)return AI.model;
  const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=200&key='+encodeURIComponent(AI.key));
@@ -394,9 +439,12 @@ async function askAI(q){
 const clamp=(v,a,b,d)=>{v=+v;return isFinite(v)?Math.min(b,Math.max(a,v)):d;};
 async function aiJSON(q){const txt=await askAI(q);return JSON.parse(txt.slice(txt.indexOf('{'),txt.lastIndexOf('}')+1));}
 function applyAI(o){
- S.fx=Math.round(clamp(o.fx,0,3,S.fx));
+ S.bg=Math.round(clamp(o.bg,0,4,S.bg));
+ if(Array.isArray(o.livelli)&&o.livelli.length){S.layers=o.livelli.slice(0,ML).map(l=>({t:Math.round(clamp(l.t,0,GEN.length-1,0)),i:clamp(l.i,.1,1.5,.8),d:clamp(l.d,.4,1.8,1),k:Math.round(clamp(l.k,1,2,1)),c:clamp(l.c,0,1,.5),s:Math.floor(Math.random()*90)+1}));}
  if(Array.isArray(o.colors)&&o.colors.length===4&&o.colors.every(c=>/^#[0-9a-f]{6}$/i.test(c))){S.c=o.colors.map(c=>c.toLowerCase());S.pal='';}
- S.spd=Math.round(clamp(o.spd,1,6,S.spd));S.ints=clamp(o.ints,.3,1.6,S.ints);S.dens=clamp(o.dens,.4,1.8,S.dens);S.dur=Math.round(clamp(o.dur,8,30,S.dur));S.seed=Math.round(clamp(o.seed,1,40,S.seed));
+ S.spd=Math.round(clamp(o.spd,1,6,S.spd));S.ints=clamp(o.ints,.3,1.6,S.ints);S.dens=clamp(o.dens,.4,1.8,S.dens);S.dur=Math.round(clamp(o.dur,8,30,S.dur));
+ S.grain=clamp(o.grana,0,1,S.grain);S.vign=clamp(o.vignetta,0,1,S.vign);S.vint=clamp(o.vintage,0,1,S.vint);
+ S.look=-1;S.name=String(o.nome||'Creato dall\'AI').slice(0,40);
  ui();$('aiMsg').textContent=String(o.nota||'Fatto.')+(o.foto?' Foto: '+o.foto+'.':'');}
 async function ai(){
  const q=$('ai').value.trim();if(!q)return;
@@ -459,21 +507,26 @@ const rnd=(a,b)=>a+Math.random()*(b-a),ri=(a,b)=>Math.floor(rnd(a,b+1)),one=a=>a
 function hsl(h,s,l){h=((h%360)+360)%360;s/=100;l/=100;const k=n=>(n+h/30)%12,a=s*Math.min(l,1-l),f=n=>l-a*Math.max(-1,Math.min(k(n)-3,9-k(n),1));
  return '#'+[f(0),f(8),f(4)].map(x=>Math.round(x*255).toString(16).padStart(2,'0')).join('');}
 function casoLocale(){
- S.fx=ri(0,3);
- if(Math.random()<.5){S.pal=one(Object.keys(PAL));S.c=PAL[S.pal].slice();}
- else{const h=rnd(0,360),h2=h+one([0,30,150,180,210]);S.c=[hsl(h,45,5),hsl(h+15,40,19),hsl(h2,75,60),hsl(h2+20,45,88)];S.pal='';}
- S.spd=one([1,1,2,2,2,3,4]);S.ints=+rnd(.7,1.3).toFixed(2);S.dens=+rnd(.6,1.4).toFixed(2);S.dur=one([10,12,15,15,20]);S.seed=ri(1,40);
- return one(IDEE);}
+ S.bg=ri(0,4);if(S.bg===4&&Math.random()<.5)S.bg=0;
+ const n=one([1,2,2,2,3,3,4]),tipi=[];
+ while(tipi.length<n){const t=ri(0,GEN.length-1);if(!tipi.includes(t))tipi.push(t);}
+ S.layers=tipi.map((t,j)=>({t,i:+(j===0?rnd(.75,1.2):rnd(.25,.7)).toFixed(2),d:+rnd(.6,1.5).toFixed(2),k:Math.random()<.75?1:2,c:+Math.random().toFixed(2),s:ri(1,90)}));
+ if(Math.random()<.45){S.pal=one(Object.keys(PAL));S.c=PAL[S.pal].slice();}
+ else{const h=rnd(0,360),h2=h+one([0,30,-30,150,180,210]);S.c=[hsl(h,45,rnd(3,7)),hsl(h+15,40,rnd(14,24)),hsl(h2,rnd(60,85),rnd(52,64)),hsl(h2+one([0,20,-20,180]),rnd(30,60),rnd(82,92))];S.pal='';}
+ S.spd=one([1,1,1,2,2,3]);S.ints=+rnd(.8,1.25).toFixed(2);S.dens=+rnd(.75,1.25).toFixed(2);S.dur=one([10,12,15,15,20]);
+ S.grain=Math.random()<.5?+rnd(.1,.5).toFixed(2):0;S.vign=+rnd(0,.6).toFixed(2);S.vint=Math.random()<.2?+rnd(.3,.8).toFixed(2):0;
+ S.look=-1;S.name=tipi.map(t=>GEN[t]).join(' + ');
+ return Math.random()<.5?one(IDEE):'';}
 $('caso').onclick=async()=>{
  const b=$('caso');b.disabled=true;let foto='';
  try{
   if(AI.key){$('aiMsg').textContent='Invento un visual…';
-   try{const o=await aiJSON('Inventa tu un visual a caso per il culto, ogni volta diverso: scegli un tema (natura, cielo, luce, stagione, festa) e dimmi anche la foto da cercare.');applyAI(o);foto=o.foto||'';}
-   catch(e){$('aiMsg').textContent='AI non riuscita ('+(e.message||e)+'), scelgo io a caso.';foto=casoLocale();}}
+   try{const o=await aiJSON('Inventa tu un visual a caso per il culto, ogni volta diverso: scegli tema, combinazione di livelli, colori e finitura. Idea di partenza: '+one(['notte','alba','fuoco','acqua','cielo','oro','festa','pace','gloria','Natale','Pasqua','autunno','inverno','spirito','luce'])+'.');applyAI(o);foto=o.foto||'';}
+   catch(e){foto=casoLocale();$('aiMsg').textContent='AI non riuscita ('+(e.message||e)+'), ho scelto io a caso.';}}
   else foto=casoLocale();
   ui();
   if($('casoFoto').checked&&IP.key&&foto){try{await findPhoto(foto);}catch(e){imgMsg('Foto non trovata: '+e.message);}}
-  else if(!$('casoFoto').checked){IMG.cv=null;S.img=null;credit();}
+  else{IMG.cv=null;S.img=null;credit();}
  }finally{b.disabled=false;save();}};
 
 // ---------- export ----------
@@ -514,7 +567,7 @@ async function encode(w,h,offX,fps,label,onP){
 $('go').onclick=async()=>{
  if(!('VideoEncoder'in window)){$('msg').textContent='Questo browser non può creare video. Usa Safari aggiornato (iOS 17+) o Brave sul PC.';return;}
  const fmt=$('fmt').value,fps=+$('fps').value,go=$('go');go.disabled=true;playing=false;
- const name=(FX[S.fx].n.toLowerCase().replace(/\s+/g,'-'))+'_'+(S.pal||'custom')+'_'+S.seed+'_'+S.dur+'s';
+ const name=(S.name||'visual').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,40)+'_'+S.dur+'s';
  const onP=(p,l)=>{$('bar').style.width=(p*100).toFixed(1)+'%';$('msg').textContent=l+' '+Math.round(p*100)+'%';};
  const t=performance.now();
  try{
