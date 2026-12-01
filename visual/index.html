@@ -59,6 +59,7 @@ input[type=range]{width:100%;accent-color:var(--acc);height:32px}
   <div class="zoom" id="zoomBox"><div class="wall"><canvas id="cvz"></canvas></div></div>
   <div class="bar">
     <button id="play">Pausa</button>
+    <button class="main" id="caso">A caso</button>
     <label class="chk"><input type="checkbox" id="grid"> Moduli</label>
     <label class="chk"><input type="checkbox" id="guide" checked> Centro</label>
     <label class="chk"><input type="checkbox" id="zoom"> Zoom sul centro</label>
@@ -87,6 +88,26 @@ input[type=range]{width:100%;accent-color:var(--acc);height:32px}
     <div class="row"><label for="dens">Quantità</label><input type="range" id="dens" min="0.4" max="1.8" step="0.05"><output id="densO"></output></div>
     <div class="row"><label for="dur">Durata loop</label><input type="range" id="dur" min="8" max="30" step="1"><output id="durO"></output></div>
     <div class="row"><label for="seed">Variante</label><input type="range" id="seed" min="1" max="40" step="1"><output id="seedO"></output></div>
+  </section>
+  <section>
+    <h2>Foto da internet</h2>
+    <div class="kw"><input type="text" id="imgQ" placeholder="es. cielo stellato, montagne, alba" enterkeyhint="search"><button id="imgGo">Cerca</button></div>
+    <div class="bar" style="margin-top:8px">
+      <button id="imgNext">Un'altra</button>
+      <label class="chk" style="border:1px solid var(--line);border-radius:8px;padding:0 10px;min-height:44px">Carica la tua<input type="file" id="imgFile" accept="image/*" style="display:none"></label>
+      <button id="imgOff">Togli foto</button>
+    </div>
+    <div class="row"><label for="imgA">Luce foto</label><input type="range" id="imgA" min="0.1" max="1" step="0.05"><output id="imgAO"></output></div>
+    <div class="row" style="grid-template-columns:7.5em minmax(0,1fr)"><label for="imgM">Posizione</label>
+      <select id="imgM"><option value="0">Su tutto il ledwall</option><option value="1">Solo al centro (3 file)</option></select></div>
+    <label class="chk"><input type="checkbox" id="casoFoto" checked> "A caso" sceglie anche una foto</label>
+    <div id="imgMsg" class="hint"></div>
+    <details style="margin-top:8px"><summary class="hint" style="cursor:pointer">Chiave foto</summary>
+      <div class="row" style="grid-template-columns:7.5em minmax(0,1fr)"><label for="imgProv">Archivio</label>
+        <select id="imgProv"><option value="pexels">Pexels (gratis)</option><option value="pixabay">Pixabay (gratis)</option></select></div>
+      <div class="kw"><input type="text" id="imgKey" placeholder="incolla la chiave" autocomplete="off" spellcheck="false"><button id="imgSave">Salva</button></div>
+      <p class="hint">Foto libere da usare e modificare, gratis. Pexels: pexels.com/api, "Get started". Pixabay: pixabay.com/api/docs, la chiave appare dopo il login. La chiave resta solo in questo browser.</p>
+    </details>
   </section>
   <section>
     <h2>Parole chiave</h2>
@@ -147,7 +168,7 @@ const KW={luce:{fx:0},luci:{fx:0},fasci:{fx:0},fari:{fx:0},nebbia:{fx:1},fumo:{f
  harvest:{pal:'harvest'},petrolio:{pal:'harvest'},notte:{pal:'notte'},scuro:{pal:'notte'},oro:{pal:'oro'},dorato:{pal:'oro'},caldo:{pal:'oro'},blu:{pal:'blu'},freddo:{pal:'blu'},viola:{pal:'viola'},rosso:{pal:'rosso'},natale:{pal:'natale'},bianco:{pal:'bianco'},pasqua:{pal:'bianco'},
  calmo:{spd:1,ints:0.8},lento:{spd:1},tranquillo:{spd:1,ints:0.8},veloce:{spd:4},energico:{spd:5,ints:1.3},forte:{ints:1.4},delicato:{ints:0.6},morbido:{ints:0.7},tanto:{dens:1.5},poco:{dens:0.6}};
 
-const S={fx:0,c:PAL.harvest.slice(),spd:2,ints:1,dens:1,dur:15,seed:7,pal:'harvest'};
+const S={fx:0,c:PAL.harvest.slice(),spd:2,ints:1,dens:1,dur:15,seed:7,pal:'harvest',imgA:.55,imgM:0,img:null};
 try{Object.assign(S,JSON.parse(localStorage.getItem('ledwall-gen')||'{}'))}catch(e){}
 const save=()=>{try{localStorage.setItem('ledwall-gen',JSON.stringify(S))}catch(e){}};
 
@@ -155,6 +176,7 @@ const VS='attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}';
 const FS=`precision highp float;
 uniform vec2 uRes,uOff;uniform float uScale,uTh,uK,uInt,uDen,uSeed,uFx,uMask,uGrid,uGuide;
 uniform vec3 uC0,uC1,uC2,uC3;
+uniform sampler2D uImg;uniform float uHasImg,uImgA,uImgM;uniform vec2 uImgSz;
 vec4 mod289(vec4 x){return x-floor(x*(1./289.))*289.;}
 float mod289(float x){return x-floor(x*(1./289.))*289.;}
 vec4 perm(vec4 x){return mod289(((x*34.)+1.)*x);}
@@ -256,6 +278,14 @@ void main(){
  float a=uTh*uK;
  vec3 col;
  if(uFx<.5)col=beams(p,a);else if(uFx<1.5)col=mist(p,a);else if(uFx<2.5)col=dust(p,a);else col=lines(p,a);
+ if(uHasImg>.5){
+  vec2 box=uImgM<.5?vec2(10752.,1152.):vec2(2688.,1152.);
+  float sc=max(box.x/uImgSz.x,box.y/uImgSz.y)*(1.05+.04*sin(uTh));
+  vec2 q=(px-vec2(${CX}.,576.))/(uImgSz*sc)+.5;
+  float fd=uImgM<.5?1.:smoothstep(.5,.4,abs(q.x-.5));
+  vec3 im=texture2D(uImg,clamp(q,0.,1.)).rgb*uImgA*fd;
+  col=1.-(1.-im)*(1.-max(col,0.));
+ }
  col=max(col,0.);col=col/(1.+max(col-1.,0.)*.5);
  col+=(h1(gl_FragCoord.xy+fract(uTh))-.5)/255.;
  if(uGrid>.5){vec2 m=mod(px,vec2(192.,384.));if(min(m.x,m.y)<uScale*1.2)col*=.45;}
@@ -270,8 +300,13 @@ function mkGL(cv,opt){
  const pr=gl.createProgram();gl.attachShader(pr,sh(gl.VERTEX_SHADER,VS));gl.attachShader(pr,sh(gl.FRAGMENT_SHADER,FS));gl.linkProgram(pr);gl.useProgram(pr);
  const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
  const l=gl.getAttribLocation(pr,'a');gl.enableVertexAttribArray(l);gl.vertexAttribPointer(l,2,gl.FLOAT,false,0,0);
- const U={};['uRes','uOff','uScale','uTh','uK','uInt','uDen','uSeed','uFx','uMask','uGrid','uGuide','uC0','uC1','uC2','uC3'].forEach(n=>U[n]=gl.getUniformLocation(pr,n));
- return {gl,U,cv};}
+ const U={};['uRes','uOff','uScale','uTh','uK','uInt','uDen','uSeed','uFx','uMask','uGrid','uGuide','uC0','uC1','uC2','uC3','uImg','uHasImg','uImgA','uImgM','uImgSz'].forEach(n=>U[n]=gl.getUniformLocation(pr,n));
+ const R={gl,U,cv,tex:null};if(IMG.cv)upTex(R);return R;}
+function upTex(R){const gl=R.gl;if(!R.tex)R.tex=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,R.tex);
+ [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T].forEach(k=>gl.texParameteri(gl.TEXTURE_2D,k,gl.CLAMP_TO_EDGE));
+ gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+ gl.texImage2D(gl.TEXTURE_2D,0,gl.RGB,gl.RGB,gl.UNSIGNED_BYTE,IMG.cv);}
+const IMG={cv:null};
 const hex=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)/255);
 function draw(R,t,o){
  const {gl,U,cv}=R;gl.viewport(0,0,cv.width,cv.height);
@@ -279,6 +314,8 @@ function draw(R,t,o){
  gl.uniform1f(U.uTh,2*Math.PI*((t/S.dur)%1));gl.uniform1f(U.uK,S.spd);gl.uniform1f(U.uInt,S.ints);gl.uniform1f(U.uDen,S.dens);
  gl.uniform1f(U.uSeed,S.seed);gl.uniform1f(U.uFx,S.fx);gl.uniform1f(U.uMask,o.mask?1:0);gl.uniform1f(U.uGrid,o.grid?1:0);gl.uniform1f(U.uGuide,o.guide?1:0);
  S.c.forEach((c,i)=>gl.uniform3fv(U['uC'+i],hex(c)));
+ const hi=!!(IMG.cv&&R.tex);gl.uniform1f(U.uHasImg,hi?1:0);
+ if(hi){gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,R.tex);gl.uniform1i(U.uImg,0);gl.uniform2f(U.uImgSz,IMG.cv.width,IMG.cv.height);gl.uniform1f(U.uImgA,S.imgA);gl.uniform1f(U.uImgM,S.imgM);}
  gl.drawArrays(gl.TRIANGLES,0,3);}
 
 const $=id=>document.getElementById(id);
@@ -304,11 +341,11 @@ $('zoom').onchange=()=>{$('zoomBox').style.display=$('zoom').checked?'block':'no
 
 $('fx').innerHTML=FX.map(f=>`<button data-fx="${f.id}"><b>${f.n}</b><span>${f.d}</span></button>`).join('');
 $('pal').innerHTML=Object.entries(PAL).map(([k,v])=>`<button data-pal="${k}" title="${k}" aria-label="Colori ${k}">${v.map(c=>`<i style="background:${c}"></i>`).join('')}</button>`).join('');
-const sl=[['spd',v=>['','lenta','calma','media','viva','veloce','forte'][v]],['ints',v=>Math.round(v*100)+'%'],['dens',v=>Math.round(v*100)+'%'],['dur',v=>v+' s'],['seed',v=>'#'+v]];
+const sl=[['spd',v=>['','lenta','calma','media','viva','veloce','forte'][v]],['ints',v=>Math.round(v*100)+'%'],['dens',v=>Math.round(v*100)+'%'],['dur',v=>v+' s'],['seed',v=>'#'+v],['imgA',v=>Math.round(v*100)+'%']];
 function ui(){
  document.querySelectorAll('[data-fx]').forEach(b=>b.classList.toggle('on',+b.dataset.fx===S.fx));
  document.querySelectorAll('[data-pal]').forEach(b=>b.classList.toggle('on',b.dataset.pal===S.pal));
- S.c.forEach((c,i)=>$('c'+i).value=c);
+ S.c.forEach((c,i)=>$('c'+i).value=c);$('imgM').value=S.imgM;
  sl.forEach(([k,f])=>{$(k).value=S[k];$(k+'O').textContent=f(S[k]);});save();}
 $('fx').onclick=e=>{const b=e.target.closest('[data-fx]');if(b){S.fx=+b.dataset.fx;ui();}};
 $('pal').onclick=e=>{const b=e.target.closest('[data-pal]');if(b){S.pal=b.dataset.pal;S.c=PAL[S.pal].slice();ui();}};
@@ -330,10 +367,10 @@ const aiStatus=()=>{$('aiMsg').textContent=AI.key?('AI attiva: '+(AI.prov==='gem
 $('aiSave').onclick=()=>{const k=$('aiKey').value.trim();AI.prov=$('aiProv').value;if(k&&!k.startsWith('••'))AI.key=k;if(!k)AI.key='';AI.model='';
  try{localStorage.setItem(AK,JSON.stringify(AI))}catch(e){}$('aiKey').value=mask(AI.key);aiStatus();};
 const SYS=`Sei il regista luci di una chiesa (stile "Harvest": petrolio scuro #0c1a17, verde #2f5f57, senape #d9a43a, panna #f3ebdc). Scegli i parametri di uno sfondo animato per un ledwall molto largo (9984x1152) dietro ai testi dei canti. Rispondi SOLO con JSON:
-{"fx":0,"colors":["#fondo","#medio","#luce","#riflesso"],"spd":2,"ints":1,"dens":1,"dur":15,"seed":7,"nota":"una frase in italiano su cosa hai scelto"}
+{"fx":0,"colors":["#fondo","#medio","#luce","#riflesso"],"spd":2,"ints":1,"dens":1,"dur":15,"seed":7,"foto":"cielo stellato","nota":"una frase in italiano su cosa hai scelto"}
 fx: 0 fasci di luce dall'alto, 1 nebbia/fumo morbido, 2 polvere dorata/particelle che salgono, 3 fili/linee che ondeggiano.
 colors: fondo molto scuro (i testi devono leggersi sopra), medio poco piu chiaro, luce = colore principale delle luci, riflesso = colore chiaro secondario.
-spd 1-6 = cicli per loop (1 calmissimo, 6 veloce). ints 0.3-1.6 = luminosita. dens 0.4-1.8 = quantita. dur 8-30 = secondi del loop. seed 1-40 = variante. Per il culto preferisci movimenti calmi.`;
+spd 1-6 = cicli per loop (1 calmissimo, 6 veloce). ints 0.3-1.6 = luminosita. dens 0.4-1.8 = quantita. dur 8-30 = secondi del loop. seed 1-40 = variante. foto = 2-4 parole in italiano per cercare una foto di sfondo adatta (natura, cielo, luce; niente persone), oppure "" se e meglio senza foto. Per il culto preferisci movimenti calmi.`;
 async function gemModel(){
  if(AI.model)return AI.model;
  const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=200&key='+encodeURIComponent(AI.key));
@@ -355,18 +392,89 @@ async function askAI(q){
  const j=await r.json();if(!r.ok)throw new Error(j.error?.message||('errore '+r.status));
  return (j.content||[]).map(c=>c.text||'').join('');}
 const clamp=(v,a,b,d)=>{v=+v;return isFinite(v)?Math.min(b,Math.max(a,v)):d;};
+async function aiJSON(q){const txt=await askAI(q);return JSON.parse(txt.slice(txt.indexOf('{'),txt.lastIndexOf('}')+1));}
+function applyAI(o){
+ S.fx=Math.round(clamp(o.fx,0,3,S.fx));
+ if(Array.isArray(o.colors)&&o.colors.length===4&&o.colors.every(c=>/^#[0-9a-f]{6}$/i.test(c))){S.c=o.colors.map(c=>c.toLowerCase());S.pal='';}
+ S.spd=Math.round(clamp(o.spd,1,6,S.spd));S.ints=clamp(o.ints,.3,1.6,S.ints);S.dens=clamp(o.dens,.4,1.8,S.dens);S.dur=Math.round(clamp(o.dur,8,30,S.dur));S.seed=Math.round(clamp(o.seed,1,40,S.seed));
+ ui();$('aiMsg').textContent=String(o.nota||'Fatto.')+(o.foto?' Foto: '+o.foto+'.':'');}
 async function ai(){
  const q=$('ai').value.trim();if(!q)return;
  if(!AI.key){$('aiMsg').textContent='Manca la chiave: apri "Chiave AI".';return;}
  $('aiGo').disabled=true;$('aiMsg').textContent='Ci penso…';
- try{const txt=await askAI(q);const o=JSON.parse(txt.slice(txt.indexOf('{'),txt.lastIndexOf('}')+1));
-  S.fx=Math.round(clamp(o.fx,0,3,S.fx));
-  if(Array.isArray(o.colors)&&o.colors.length===4&&o.colors.every(c=>/^#[0-9a-f]{6}$/i.test(c))){S.c=o.colors.map(c=>c.toLowerCase());S.pal='';}
-  S.spd=Math.round(clamp(o.spd,1,6,S.spd));S.ints=clamp(o.ints,.3,1.6,S.ints);S.dens=clamp(o.dens,.4,1.8,S.dens);S.dur=Math.round(clamp(o.dur,8,30,S.dur));S.seed=Math.round(clamp(o.seed,1,40,S.seed));
-  ui();$('aiMsg').textContent=String(o.nota||'Fatto.');
+ try{const o=await aiJSON(q);applyAI(o);
+  if(o.foto&&IP.key){try{await findPhoto(String(o.foto));}catch(e){imgMsg('Foto non trovata: '+e.message);}}
  }catch(e){$('aiMsg').textContent='AI non riuscita: '+(e.message||e)+(location.hostname.includes('claude')?' (qui dentro Claude l\'AI è bloccata: usala dal sito su GitHub)':'');if(AI.prov==='gemini')AI.model='';}
  $('aiGo').disabled=false;}
 $('aiGo').onclick=ai;$('ai').onkeydown=e=>{if(e.key==='Enter')ai();};
+
+// ---------- foto ----------
+const IK='ledwall-gen-img';
+let IP={prov:'pexels',key:''};try{Object.assign(IP,JSON.parse(localStorage.getItem(IK)||'{}'))}catch(e){}
+$('imgProv').value=IP.prov;$('imgKey').value=mask(IP.key);
+const imgMsg=t=>{$('imgMsg').textContent=t;};
+const credit=()=>{const c=$('imgMsg');c.textContent='';if(!S.img)return;
+ if(S.img.link&&/^https:\/\//.test(S.img.link)){const a=document.createElement('a');a.href=S.img.link;a.target='_blank';a.rel='noopener';a.style.color='var(--acc)';a.textContent=S.img.credit;c.appendChild(a);}
+ else c.textContent=S.img.credit||'';};
+$('imgSave').onclick=()=>{const k=$('imgKey').value.trim();IP.prov=$('imgProv').value;if(k&&!k.startsWith('••'))IP.key=k;if(!k)IP.key='';
+ try{localStorage.setItem(IK,JSON.stringify(IP))}catch(e){}$('imgKey').value=mask(IP.key);imgMsg(IP.key?'Chiave foto salvata.':'');};
+$('imgM').onchange=e=>{S.imgM=+e.target.value;save();};
+function useImage(el){
+ const mx=4096,sc=Math.min(1,mx/el.naturalWidth,mx/el.naturalHeight);
+ const c=document.createElement('canvas');c.width=Math.max(2,Math.round(el.naturalWidth*sc));c.height=Math.max(2,Math.round(el.naturalHeight*sc));
+ c.getContext('2d').drawImage(el,0,0,c.width,c.height);
+ const old=IMG.cv;IMG.cv=c;
+ try{[P,PZ].forEach(R=>R&&upTex(R));}catch(e){IMG.cv=old;throw new Error('questa foto non si può usare (il sito non lo permette)');}}
+function loadImg(url,cors){return new Promise((ok,ko)=>{const i=new Image();if(cors)i.crossOrigin='anonymous';i.onload=()=>ok(i);i.onerror=()=>ko(new Error('foto non caricata'));i.src=url;});}
+let lastQ='',pool=[];
+async function search(q){
+ if(!IP.key)throw new Error('manca la chiave foto: apri "Chiave foto"');
+ if(IP.prov==='pexels'){
+  const r=await fetch('https://api.pexels.com/v1/search?per_page=40&orientation=landscape&locale=it-IT&page='+(1+Math.floor(Math.random()*3))+'&query='+encodeURIComponent(q),{headers:{Authorization:IP.key}});
+  if(!r.ok)throw new Error('Pexels ha risposto '+r.status+(r.status===401||r.status===403?' (chiave sbagliata?)':''));
+  const j=await r.json();return (j.photos||[]).map(p=>({url:p.src.original+'?auto=compress&cs=tinysrgb&w=4096',credit:'Foto di '+p.photographer+' su Pexels',link:p.url}));}
+ const r=await fetch('https://pixabay.com/api/?key='+encodeURIComponent(IP.key)+'&image_type=photo&orientation=horizontal&per_page=60&safesearch=true&lang=it&q='+encodeURIComponent(q));
+ if(!r.ok)throw new Error('Pixabay ha risposto '+r.status+(r.status===400||r.status===401?' (chiave sbagliata?)':''));
+ const j=await r.json();return (j.hits||[]).map(p=>({url:p.largeImageURL,credit:'Foto di '+p.user+' su Pixabay',link:p.pageURL}));}
+async function pickFrom(){
+ while(pool.length){const it=pool.splice(Math.floor(Math.random()*pool.length),1)[0];
+  try{useImage(await loadImg(it.url,true));S.img=it;save();credit();return true;}catch(e){imgMsg(e.message+', provo la prossima…');}}
+ throw new Error('nessuna foto utilizzabile per "'+lastQ+'"');}
+async function findPhoto(q){
+ q=(q||'').trim();if(!q)return;lastQ=q;$('imgQ').value=q;imgMsg('Cerco "'+q+'"…');
+ pool=await search(q);if(!pool.length)throw new Error('nessuna foto per "'+q+'"');
+ await pickFrom();}
+const busy=(b,on)=>{$(b).disabled=on;};
+$('imgGo').onclick=async()=>{busy('imgGo',true);try{await findPhoto($('imgQ').value);}catch(e){imgMsg('Non riuscito: '+e.message+(location.hostname.includes('claude')?' (qui dentro Claude internet è bloccato: usalo dal sito su GitHub)':''));}busy('imgGo',false);};
+$('imgQ').onkeydown=e=>{if(e.key==='Enter')$('imgGo').click();};
+$('imgNext').onclick=async()=>{busy('imgNext',true);try{if(pool.length)await pickFrom();else await findPhoto(lastQ||$('imgQ').value);}catch(e){imgMsg('Non riuscito: '+e.message);}busy('imgNext',false);};
+$('imgFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;const u=URL.createObjectURL(f);
+ try{useImage(await loadImg(u,false));S.img={credit:'Foto tua: '+f.name};credit();}catch(er){imgMsg('Non riuscito: '+er.message);}e.target.value='';};
+$('imgOff').onclick=()=>{IMG.cv=null;S.img=null;save();credit();};
+if(S.img&&S.img.url)loadImg(S.img.url,true).then(i=>{useImage(i);credit();}).catch(()=>{S.img=null;save();});
+
+// ---------- a caso ----------
+const IDEE=['cielo stellato','nuvole','alba','tramonto','montagne','nebbia nel bosco','foresta','oceano','onde del mare','deserto','aurora boreale','galassia','campo di grano','cascata','neve','fiori di campo','raggi di sole','candele','lago','colline','luce tra gli alberi','cielo','spighe','via lattea'];
+const rnd=(a,b)=>a+Math.random()*(b-a),ri=(a,b)=>Math.floor(rnd(a,b+1)),one=a=>a[Math.floor(Math.random()*a.length)];
+function hsl(h,s,l){h=((h%360)+360)%360;s/=100;l/=100;const k=n=>(n+h/30)%12,a=s*Math.min(l,1-l),f=n=>l-a*Math.max(-1,Math.min(k(n)-3,9-k(n),1));
+ return '#'+[f(0),f(8),f(4)].map(x=>Math.round(x*255).toString(16).padStart(2,'0')).join('');}
+function casoLocale(){
+ S.fx=ri(0,3);
+ if(Math.random()<.5){S.pal=one(Object.keys(PAL));S.c=PAL[S.pal].slice();}
+ else{const h=rnd(0,360),h2=h+one([0,30,150,180,210]);S.c=[hsl(h,45,5),hsl(h+15,40,19),hsl(h2,75,60),hsl(h2+20,45,88)];S.pal='';}
+ S.spd=one([1,1,2,2,2,3,4]);S.ints=+rnd(.7,1.3).toFixed(2);S.dens=+rnd(.6,1.4).toFixed(2);S.dur=one([10,12,15,15,20]);S.seed=ri(1,40);
+ return one(IDEE);}
+$('caso').onclick=async()=>{
+ const b=$('caso');b.disabled=true;let foto='';
+ try{
+  if(AI.key){$('aiMsg').textContent='Invento un visual…';
+   try{const o=await aiJSON('Inventa tu un visual a caso per il culto, ogni volta diverso: scegli un tema (natura, cielo, luce, stagione, festa) e dimmi anche la foto da cercare.');applyAI(o);foto=o.foto||'';}
+   catch(e){$('aiMsg').textContent='AI non riuscita ('+(e.message||e)+'), scelgo io a caso.';foto=casoLocale();}}
+  else foto=casoLocale();
+  ui();
+  if($('casoFoto').checked&&IP.key&&foto){try{await findPhoto(foto);}catch(e){imgMsg('Foto non trovata: '+e.message);}}
+  else if(!$('casoFoto').checked){IMG.cv=null;S.img=null;credit();}
+ }finally{b.disabled=false;save();}};
 
 // ---------- export ----------
 let dl=null;
