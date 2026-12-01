@@ -1,0 +1,428 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Generatore visual ledwall</title>
+<style>
+/* VOICE: strumento di regia, calmo e preciso, in italiano.
+   IDEA: banco luci / mixer: il ledwall vero in alto, i comandi sotto come fader.
+   PICTURE: l'anteprima animata con la forma reale (BAND, ali, parte a 3 file).
+   COLOUR and TYPE: petrolio Harvest scuro, senape come accento, panna per il testo; Inter.
+   LAYOUT: anteprima a tutta larghezza, poi effetti, colori, movimento, export. */
+:root{color-scheme:dark;--bg:#0c1a17;--panel:#122622;--line:#24413b;--ink:#f3ebdc;--mute:#a9b8b0;--acc:#d9a43a}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
+header{padding:16px max(3vw,14px) 8px;display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+h1{font-size:22px;margin:0;line-height:1.1}
+header small{color:var(--mute)}
+.stage{padding:0 max(3vw,14px)}
+.wall{position:relative;width:100%;aspect-ratio:9984/1152;background:#000;border-radius:6px;overflow:hidden;box-shadow:0 10px 40px #0008}
+.wall canvas{position:absolute;inset:0;width:100%;height:100%}
+.bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}
+.zoom{margin-top:10px;display:none}
+.zoom .wall{aspect-ratio:4608/1152}
+main{padding:8px max(3vw,14px) 40px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:14px}
+section{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px}
+h2{font-size:15px;margin:0 0 10px;color:var(--acc);font-weight:650}
+.fx{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.fx button{text-align:left;padding:10px;min-height:56px}
+.fx button b{display:block;font-size:15px}.fx button span{font-size:13px;color:var(--mute)}
+button,select,input[type=text]{font:inherit;font-size:16px;color:var(--ink);background:#0f201d;border:1px solid var(--line);border-radius:8px;min-height:44px;padding:0 12px}
+button{cursor:pointer}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+button.on{border-color:var(--acc);background:#2a2614}
+button.main{background:var(--acc);color:#16120a;border:0;font-weight:700}
+button:disabled{opacity:.5;cursor:default}
+.sw{display:flex;gap:8px;flex-wrap:wrap}
+.sw button{padding:0;width:64px;height:44px;overflow:hidden;display:flex}
+.sw button i{flex:1}
+.cols{display:flex;gap:10px;margin-top:10px;flex-wrap:wrap}
+.cols label{font-size:13px;color:var(--mute);display:flex;flex-direction:column;gap:4px;align-items:center}
+input[type=color]{width:48px;height:40px;border:1px solid var(--line);border-radius:8px;background:none;padding:2px}
+.row{display:grid;grid-template-columns:7.5em minmax(0,1fr) 3.5em;align-items:center;gap:8px;margin:6px 0}
+.row label{font-size:14px;color:var(--mute)}.row output{text-align:right;font-size:14px;font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;accent-color:var(--acc);height:32px}
+.kw{display:flex;gap:8px}.kw input{flex:1}
+.hint{font-size:13px;color:var(--mute);margin:8px 0 0}
+.prog{height:8px;background:#0f201d;border-radius:4px;overflow:hidden;margin-top:10px}
+.prog i{display:block;height:100%;width:0;background:var(--acc)}
+#msg{font-size:14px;margin-top:8px;min-height:1.4em}
+.chk{display:flex;align-items:center;gap:6px;font-size:14px;color:var(--mute)}
+.chk input{width:20px;height:20px;accent-color:var(--acc)}
+</style>
+</head>
+<body>
+<header><h1>Generatore visual ledwall</h1><small>9984 × 1152 · centro sulla parte a 3 file (x 4608)</small></header>
+<div class="stage">
+  <div class="wall"><canvas id="cv"></canvas></div>
+  <div class="zoom" id="zoomBox"><div class="wall"><canvas id="cvz"></canvas></div></div>
+  <div class="bar">
+    <button id="play">Pausa</button>
+    <label class="chk"><input type="checkbox" id="grid"> Moduli</label>
+    <label class="chk"><input type="checkbox" id="guide" checked> Centro</label>
+    <label class="chk"><input type="checkbox" id="zoom"> Zoom sul centro</label>
+    <span class="hint" id="clock" style="margin:0 0 0 auto"></span>
+  </div>
+</div>
+<main>
+  <section>
+    <h2>Effetto</h2>
+    <div class="fx" id="fx"></div>
+  </section>
+  <section>
+    <h2>Colori</h2>
+    <div class="sw" id="pal"></div>
+    <div class="cols">
+      <label>Fondo<input type="color" id="c0"></label>
+      <label>Medio<input type="color" id="c1"></label>
+      <label>Luce<input type="color" id="c2"></label>
+      <label>Riflesso<input type="color" id="c3"></label>
+    </div>
+  </section>
+  <section>
+    <h2>Movimento</h2>
+    <div class="row"><label for="spd">Velocità</label><input type="range" id="spd" min="1" max="6" step="1"><output id="spdO"></output></div>
+    <div class="row"><label for="ints">Intensità</label><input type="range" id="ints" min="0.3" max="1.6" step="0.05"><output id="intsO"></output></div>
+    <div class="row"><label for="dens">Quantità</label><input type="range" id="dens" min="0.4" max="1.8" step="0.05"><output id="densO"></output></div>
+    <div class="row"><label for="dur">Durata loop</label><input type="range" id="dur" min="8" max="30" step="1"><output id="durO"></output></div>
+    <div class="row"><label for="seed">Variante</label><input type="range" id="seed" min="1" max="40" step="1"><output id="seedO"></output></div>
+  </section>
+  <section>
+    <h2>Parole chiave</h2>
+    <div class="kw"><input type="text" id="kw" placeholder="es. luce oro calmo" enterkeyhint="go"><button id="kwGo">Applica</button></div>
+    <p class="hint">Capisce effetti (luce, nebbia, polvere, fili), colori (harvest, oro, blu, viola, rosso, natale, bianco, notte, caldo, freddo) e ritmo (calmo, lento, veloce, energico, forte, delicato).</p>
+  </section>
+  <section>
+    <h2>Chiedi all'AI</h2>
+    <div class="kw"><input type="text" id="ai" placeholder="es. Natale, stelle lente, oro e rosso" enterkeyhint="go"><button id="aiGo">Crea</button></div>
+    <div id="aiMsg" class="hint"></div>
+    <details style="margin-top:8px"><summary class="hint" style="cursor:pointer">Chiave AI</summary>
+      <div class="row" style="grid-template-columns:7.5em minmax(0,1fr)"><label for="aiProv">Servizio</label>
+        <select id="aiProv"><option value="gemini">Gemini (gratis)</option><option value="claude">Claude</option></select></div>
+      <div class="kw"><input type="text" id="aiKey" placeholder="incolla la chiave" autocomplete="off" spellcheck="false"><button id="aiSave">Salva</button></div>
+      <p class="hint">La chiave resta solo in questo browser (su ogni dispositivo va incollata una volta), non finisce su GitHub. Gemini: chiave gratis su aistudio.google.com, "Get API key". Claude: console.anthropic.com, "API keys".</p>
+    </details>
+  </section>
+  <section>
+    <h2>Esporta video</h2>
+    <div class="row" style="grid-template-columns:7.5em minmax(0,1fr)"><label for="fmt">Formato</label>
+      <select id="fmt">
+        <option value="half">Metà 4992×576 (veloce)</option>
+        <option value="full">Piena 9984×1152, 1 file</option>
+        <option value="split">Piena in 2 metà (sx + dx)</option>
+      </select></div>
+    <div class="row" style="grid-template-columns:7.5em minmax(0,1fr)"><label for="fps">Fotogrammi</label>
+      <select id="fps"><option value="25">25 fps</option><option value="30">30 fps</option></select></div>
+    <label class="chk" style="margin:6px 0"><input type="checkbox" id="mask" checked> Nero fuori dai moduli</label>
+    <button class="main" id="go" style="width:100%;margin-top:6px">Crea video in loop</button>
+    <div class="prog"><i id="bar"></i></div>
+    <div id="msg"></div>
+    <p class="hint">MP4 H.264, il loop si chiude perfetto. In Resolume il file a metà risoluzione si allarga a 9984×1152 da solo (Fit). Per la qualità migliore convertilo in DXV con Alley.</p>
+  </section>
+</main>
+<script>"use strict";var Mp4Muxer=(()=>{var we=Object.defineProperty,at=Object.getOwnPropertyDescriptor,nt=Object.getOwnPropertyNames,ot=Object.prototype.hasOwnProperty,ht=(e,t)=>{for(var s in t)we(e,s,{get:t[s],enumerable:!0})},lt=(e,t,s,r)=>{if(t&&typeof t=="object"||typeof t=="function")for(let a of nt(t))!ot.call(e,a)&&a!==s&&we(e,a,{get:()=>t[a],enumerable:!(r=at(t,a))||r.enumerable});return e},ft=e=>lt(we({},"__esModule",{value:!0}),e),ve=(e,t,s)=>{if(!t.has(e))throw TypeError("Cannot "+s)},i=(e,t,s)=>(ve(e,t,"read from private field"),s?s.call(e):t.get(e)),d=(e,t,s)=>{if(t.has(e))throw TypeError("Cannot add the same private member more than once");t instanceof WeakSet?t.add(e):t.set(e,s)},C=(e,t,s,r)=>(ve(e,t,"write to private field"),r?r.call(e,s):t.set(e,s),s),ut=(e,t,s,r)=>({set _(a){C(e,t,a,s)},get _(){return i(e,t,r)}}),m=(e,t,s)=>(ve(e,t,"access private method"),s),Re={};ht(Re,{ArrayBufferTarget:()=>qe,FileSystemWritableFileStreamTarget:()=>Xe,Muxer:()=>vi,StreamTarget:()=>Te});var p=new Uint8Array(8),z=new DataView(p.buffer),y=e=>[(e%256+256)%256],c=e=>(z.setUint16(0,e,!1),[p[0],p[1]]),dt=e=>(z.setInt16(0,e,!1),[p[0],p[1]]),Pe=e=>(z.setUint32(0,e,!1),[p[1],p[2],p[3]]),n=e=>(z.setUint32(0,e,!1),[p[0],p[1],p[2],p[3]]),mt=e=>(z.setInt32(0,e,!1),[p[0],p[1],p[2],p[3]]),x=e=>(z.setUint32(0,Math.floor(e/2**32),!1),z.setUint32(4,e,!1),[p[0],p[1],p[2],p[3],p[4],p[5],p[6],p[7]]),ge=e=>(z.setInt16(0,2**8*e,!1),[p[0],p[1]]),A=e=>(z.setInt32(0,2**16*e,!1),[p[0],p[1],p[2],p[3]]),ye=e=>(z.setInt32(0,2**30*e,!1),[p[0],p[1],p[2],p[3]]),E=(e,t=!1)=>{let s=Array(e.length).fill(null).map((r,a)=>e.charCodeAt(a));return t&&s.push(0),s},se=e=>e&&e[e.length-1],Ce=e=>{let t;for(let s of e)(!t||s.presentationTimestamp>t.presentationTimestamp)&&(t=s);return t},O=(e,t,s=!0)=>{let r=e*t;return s?Math.round(r):r},Le=e=>{let t=e*(Math.PI/180),s=Math.cos(t),r=Math.sin(t);return[s,r,0,-r,s,0,0,0,1]},Ve=Le(0),je=e=>[A(e[0]),A(e[1]),ye(e[2]),A(e[3]),A(e[4]),ye(e[5]),A(e[6]),A(e[7]),ye(e[8])],X=e=>!e||typeof e!="object"?e:Array.isArray(e)?e.map(X):Object.fromEntries(Object.entries(e).map(([t,s])=>[t,X(s)])),V=e=>e>=0&&e<2**32,v=(e,t,s)=>({type:e,contents:t&&new Uint8Array(t.flat(10)),children:s}),w=(e,t,s,r,a)=>v(e,[y(t),Pe(s),r??[]],a),pt=e=>{let t=512;return e.fragmented?v("ftyp",[E("iso5"),n(t),E("iso5"),E("iso6"),E("mp41")]):v("ftyp",[E("isom"),n(t),E("isom"),e.holdsAvc?E("avc1"):[],E("mp41")])},Se=e=>({type:"mdat",largeSize:e}),ct=e=>({type:"free",size:e}),re=(e,t,s=!1)=>v("moov",null,[wt(t,e),...e.map(r=>vt(r,t)),s?Gt(e):null]),wt=(e,t)=>{let s=O(Math.max(0,...t.filter(l=>l.samples.length>0).map(l=>{const u=Ce(l.samples);return u.presentationTimestamp+u.duration})),Ae),r=Math.max(...t.map(l=>l.id))+1,a=!V(e)||!V(s),o=a?x:n;return w("mvhd",+a,0,[o(e),o(e),n(Ae),o(s),A(1),ge(1),Array(10).fill(0),je(Ve),Array(24).fill(0),n(r)])},vt=(e,t)=>v("trak",null,[gt(e,t),yt(e,t)]),gt=(e,t)=>{let s=Ce(e.samples),r=O(s?s.presentationTimestamp+s.duration:0,Ae),a=!V(t)||!V(r),o=a?x:n,l;return e.info.type==="video"?l=typeof e.info.rotation=="number"?Le(e.info.rotation):e.info.rotation:l=Ve,w("tkhd",+a,3,[o(t),o(t),n(e.id),n(0),o(r),Array(8).fill(0),c(0),c(0),ge(e.info.type==="audio"?1:0),c(0),je(l),A(e.info.type==="video"?e.info.width:0),A(e.info.type==="video"?e.info.height:0)])},yt=(e,t)=>v("mdia",null,[Ct(e,t),St(e.info.type==="video"?"vide":"soun"),Tt(e)]),Ct=(e,t)=>{let s=Ce(e.samples),r=O(s?s.presentationTimestamp+s.duration:0,e.timescale),a=!V(t)||!V(r),o=a?x:n;return w("mdhd",+a,0,[o(t),o(t),n(e.timescale),o(r),c(21956),c(0)])},St=e=>w("hdlr",0,0,[E("mhlr"),E(e),n(0),n(0),n(0),E("mp4-muxer-hdlr",!0)]),Tt=e=>v("minf",null,[e.info.type==="video"?bt():_t(),kt(),At(e)]),bt=()=>w("vmhd",0,1,[c(0),c(0),c(0),c(0)]),_t=()=>w("smhd",0,0,[c(0),c(0)]),kt=()=>v("dinf",null,[Et()]),Et=()=>w("dref",0,0,[n(1)],[zt()]),zt=()=>w("url ",0,1),At=e=>{const t=e.compositionTimeOffsetTable.length>1||e.compositionTimeOffsetTable.some(s=>s.sampleCompositionTimeOffset!==0);return v("stbl",null,[Ot(e),Vt(e),jt(e),$t(e),Ht(e),qt(e),t?Xt(e):null])},Ot=e=>w("stsd",0,0,[n(1)],[e.info.type==="video"?Mt(ri[e.info.codec],e):Rt(ni[e.info.codec],e)]),Mt=(e,t)=>v(e,[Array(6).fill(0),c(1),c(0),c(0),Array(12).fill(0),c(t.info.width),c(t.info.height),n(4718592),n(4718592),n(0),c(1),Array(32).fill(0),c(24),dt(65535)],[ai[t.info.codec](t),t.info.decoderConfig.colorSpace?Ut(t):null]),Bt={bt709:1,bt470bg:5,smpte170m:6},It={bt709:1,smpte170m:6,"iec61966-2-1":13},Dt={rgb:0,bt709:1,bt470bg:5,smpte170m:6},Ut=e=>v("colr",[E("nclx"),c(Bt[e.info.decoderConfig.colorSpace.primaries]),c(It[e.info.decoderConfig.colorSpace.transfer]),c(Dt[e.info.decoderConfig.colorSpace.matrix]),y((e.info.decoderConfig.colorSpace.fullRange?1:0)<<7)]),xt=e=>e.info.decoderConfig&&v("avcC",[...new Uint8Array(e.info.decoderConfig.description)]),Wt=e=>e.info.decoderConfig&&v("hvcC",[...new Uint8Array(e.info.decoderConfig.description)]),Ft=e=>{if(!e.info.decoderConfig)return null;let t=e.info.decoderConfig;if(!t.colorSpace)throw new Error("'colorSpace' is required in the decoder config for VP9.");let s=t.codec.split("."),r=Number(s[1]),a=Number(s[2]),u=(Number(s[3])<<4)+(0<<1)+Number(t.colorSpace.fullRange);return w("vpcC",1,0,[y(r),y(a),y(u),y(2),y(2),y(2),c(0)])},Nt=()=>{let s=(1<<7)+1;return v("av1C",[s,0,0,0])},Rt=(e,t)=>v(e,[Array(6).fill(0),c(1),c(0),c(0),n(0),c(t.info.numberOfChannels),c(16),c(0),c(0),A(t.info.sampleRate)],[oi[t.info.codec](t)]),Pt=e=>{let t=new Uint8Array(e.info.decoderConfig.description);return w("esds",0,0,[n(58753152),y(32+t.byteLength),c(1),y(0),n(75530368),y(18+t.byteLength),y(64),y(21),Pe(0),n(130071),n(130071),n(92307584),y(t.byteLength),...t,n(109084800),y(1),y(2)])},Lt=e=>{let t=3840,s=0;const r=e.info.decoderConfig?.description;if(r){if(r.byteLength<18)throw new TypeError("Invalid decoder description provided for Opus; must be at least 18 bytes long.");const a=ArrayBuffer.isView(r)?new DataView(r.buffer,r.byteOffset,r.byteLength):new DataView(r);t=a.getUint16(10,!0),s=a.getInt16(14,!0)}return v("dOps",[y(0),y(e.info.numberOfChannels),c(t),n(e.info.sampleRate),ge(s),y(0)])},Vt=e=>w("stts",0,0,[n(e.timeToSampleTable.length),e.timeToSampleTable.map(t=>[n(t.sampleCount),n(t.sampleDelta)])]),jt=e=>{if(e.samples.every(s=>s.type==="key"))return null;let t=[...e.samples.entries()].filter(([,s])=>s.type==="key");return w("stss",0,0,[n(t.length),t.map(([s])=>n(s+1))])},$t=e=>w("stsc",0,0,[n(e.compactlyCodedChunkTable.length),e.compactlyCodedChunkTable.map(t=>[n(t.firstChunk),n(t.samplesPerChunk),n(1)])]),Ht=e=>w("stsz",0,0,[n(0),n(e.samples.length),e.samples.map(t=>n(t.size))]),qt=e=>e.finalizedChunks.length>0&&se(e.finalizedChunks).offset>=2**32?w("co64",0,0,[n(e.finalizedChunks.length),e.finalizedChunks.map(t=>x(t.offset))]):w("stco",0,0,[n(e.finalizedChunks.length),e.finalizedChunks.map(t=>n(t.offset))]),Xt=e=>w("ctts",0,0,[n(e.compositionTimeOffsetTable.length),e.compositionTimeOffsetTable.map(t=>[n(t.sampleCount),n(t.sampleCompositionTimeOffset)])]),Gt=e=>v("mvex",null,e.map(Zt)),Zt=e=>w("trex",0,0,[n(e.id),n(1),n(0),n(0),n(0)]),$e=(e,t)=>v("moof",null,[Kt(e),...t.map(Qt)]),Kt=e=>w("mfhd",0,0,[n(e)]),He=e=>{let t=0,s=0,r=0,a=0,o=e.type==="delta";return s|=+o,o?t|=1:t|=2,t<<24|s<<16|r<<8|a},Qt=e=>v("traf",null,[Jt(e),Yt(e),ei(e)]),Jt=e=>{let t=0;t|=8,t|=16,t|=32,t|=131072;let s=e.currentChunk.samples[1]??e.currentChunk.samples[0],r={duration:s.timescaleUnitsToNextSample,size:s.size,flags:He(s)};return w("tfhd",0,t,[n(e.id),n(r.duration),n(r.size),n(r.flags)])},Yt=e=>w("tfdt",1,0,[x(O(e.currentChunk.startTimestamp,e.timescale))]),ei=e=>{let t=e.currentChunk.samples.map(D=>D.timescaleUnitsToNextSample),s=e.currentChunk.samples.map(D=>D.size),r=e.currentChunk.samples.map(He),a=e.currentChunk.samples.map(D=>O(D.presentationTimestamp-D.decodeTimestamp,e.timescale)),o=new Set(t),l=new Set(s),u=new Set(r),g=new Set(a),b=u.size===2&&r[0]!==r[1],U=o.size>1,ie=l.size>1,st=!b&&u.size>1,rt=g.size>1||[...g].some(D=>D!==0),L=0;return L|=1,L|=4*+b,L|=256*+U,L|=512*+ie,L|=1024*+st,L|=2048*+rt,w("trun",1,L,[n(e.currentChunk.samples.length),n(e.currentChunk.offset-e.currentChunk.moofOffset||0),b?n(r[0]):[],e.currentChunk.samples.map((D,ce)=>[U?n(t[ce]):[],ie?n(s[ce]):[],st?n(r[ce]):[],rt?mt(a[ce]):[]])])},ti=e=>v("mfra",null,[...e.map(ii),si()]),ii=(e,t)=>w("tfra",1,0,[n(e.id),n(63),n(e.finalizedChunks.length),e.finalizedChunks.map(r=>[x(O(r.startTimestamp,e.timescale)),x(r.moofOffset),n(t+1),n(1),n(1)])]),si=()=>w("mfro",0,0,[n(0)]),ri={avc:"avc1",hevc:"hvc1",vp9:"vp09",av1:"av01"},ai={avc:xt,hevc:Wt,vp9:Ft,av1:Nt},ni={aac:"mp4a",opus:"Opus"},oi={aac:Pt,opus:Lt},hi=Symbol("isTarget"),ae=class{},qe=class extends ae{constructor(){super(...arguments),this.buffer=null}},Te=class extends ae{constructor(e){if(super(),this.options=e,typeof e!="object")throw new TypeError("StreamTarget requires an options object to be passed to its constructor.");if(e.onData){if(typeof e.onData!="function")throw new TypeError("options.onData, when provided, must be a function.");if(e.onData.length<2)throw new TypeError("options.onData, when provided, must be a function that takes in at least two arguments (data and position). Ignoring the position argument, which specifies the byte offset at which the data is to be written, can lead to broken outputs.")}if(e.chunked!==void 0&&typeof e.chunked!="boolean")throw new TypeError("options.chunked, when provided, must be a boolean.");if(e.chunkSize!==void 0&&(!Number.isInteger(e.chunkSize)||e.chunkSize<1024))throw new TypeError("options.chunkSize, when provided, must be an integer and not smaller than 1024.")}},Xe=class extends ae{constructor(e,t){if(super(),this.stream=e,this.options=t,!(e instanceof FileSystemWritableFileStream))throw new TypeError("FileSystemWritableFileStreamTarget requires a FileSystemWritableFileStream instance.");if(t!==void 0&&typeof t!="object")throw new TypeError("FileSystemWritableFileStreamTarget's options, when provided, must be an object.");if(t&&t.chunkSize!==void 0&&(!Number.isInteger(t.chunkSize)||t.chunkSize<=0))throw new TypeError("options.chunkSize, when provided, must be a positive integer")}},W,j,Ge=class{constructor(){this.pos=0,d(this,W,new Uint8Array(8)),d(this,j,new DataView(i(this,W).buffer)),this.offsets=new WeakMap}seek(e){this.pos=e}writeU32(e){i(this,j).setUint32(0,e,!1),this.write(i(this,W).subarray(0,4))}writeU64(e){i(this,j).setUint32(0,Math.floor(e/2**32),!1),i(this,j).setUint32(4,e,!1),this.write(i(this,W).subarray(0,8))}writeAscii(e){for(let t=0;t<e.length;t++)i(this,j).setUint8(t%8,e.charCodeAt(t)),t%8===7&&this.write(i(this,W));e.length%8!==0&&this.write(i(this,W).subarray(0,e.length%8))}writeBox(e){if(this.offsets.set(e,this.pos),e.contents&&!e.children)this.writeBoxHeader(e,e.size??e.contents.byteLength+8),this.write(e.contents);else{let t=this.pos;if(this.writeBoxHeader(e,0),e.contents&&this.write(e.contents),e.children)for(let a of e.children)a&&this.writeBox(a);let s=this.pos,r=e.size??s-t;this.seek(t),this.writeBoxHeader(e,r),this.seek(s)}}writeBoxHeader(e,t){this.writeU32(e.largeSize?1:t),this.writeAscii(e.type),e.largeSize&&this.writeU64(t)}measureBoxHeader(e){return 8+(e.largeSize?8:0)}patchBox(e){let t=this.pos;this.seek(this.offsets.get(e)),this.writeBox(e),this.seek(t)}measureBox(e){if(e.contents&&!e.children)return this.measureBoxHeader(e)+e.contents.byteLength;{let t=this.measureBoxHeader(e);if(e.contents&&(t+=e.contents.byteLength),e.children)for(let s of e.children)s&&(t+=this.measureBox(s));return t}}};W=new WeakMap,j=new WeakMap;var ne,F,G,Z,oe,be,li=class extends Ge{constructor(e){super(),d(this,oe),d(this,ne,void 0),d(this,F,new ArrayBuffer(2**16)),d(this,G,new Uint8Array(i(this,F))),d(this,Z,0),C(this,ne,e)}write(e){m(this,oe,be).call(this,this.pos+e.byteLength),i(this,G).set(e,this.pos),this.pos+=e.byteLength,C(this,Z,Math.max(i(this,Z),this.pos))}finalize(){m(this,oe,be).call(this,this.pos),i(this,ne).buffer=i(this,F).slice(0,Math.max(i(this,Z),this.pos))}};ne=new WeakMap,F=new WeakMap,G=new WeakMap,Z=new WeakMap,oe=new WeakSet,be=function(e){let t=i(this,F).byteLength;for(;t<e;)t*=2;if(t===i(this,F).byteLength)return;let s=new ArrayBuffer(t),r=new Uint8Array(s);r.set(i(this,G),0),C(this,F,s),C(this,G,r)};var fi=2**24,ui=2,K,N,Q,B,_,he,_e,ke,Ze,Ee,Ke,J,le,ze=class extends Ge{constructor(e){super(),d(this,he),d(this,ke),d(this,Ee),d(this,J),d(this,K,void 0),d(this,N,[]),d(this,Q,void 0),d(this,B,void 0),d(this,_,[]),C(this,K,e),C(this,Q,e.options?.chunked??!1),C(this,B,e.options?.chunkSize??fi)}write(e){i(this,N).push({data:e.slice(),start:this.pos}),this.pos+=e.byteLength}flush(){if(i(this,N).length===0)return;let e=[],t=[...i(this,N)].sort((s,r)=>s.start-r.start);e.push({start:t[0].start,size:t[0].data.byteLength});for(let s=1;s<t.length;s++){let r=e[e.length-1],a=t[s];a.start<=r.start+r.size?r.size=Math.max(r.size,a.start+a.data.byteLength-r.start):e.push({start:a.start,size:a.data.byteLength})}for(let s of e){s.data=new Uint8Array(s.size);for(let r of i(this,N))s.start<=r.start&&r.start<s.start+s.size&&s.data.set(r.data,r.start-s.start);i(this,Q)?(m(this,he,_e).call(this,s.data,s.start),m(this,J,le).call(this)):i(this,K).options.onData?.(s.data,s.start)}i(this,N).length=0}finalize(){i(this,Q)&&m(this,J,le).call(this,!0)}};K=new WeakMap,N=new WeakMap,Q=new WeakMap,B=new WeakMap,_=new WeakMap,he=new WeakSet,_e=function(e,t){let s=i(this,_).findIndex(u=>u.start<=t&&t<u.start+i(this,B));s===-1&&(s=m(this,Ee,Ke).call(this,t));let r=i(this,_)[s],a=t-r.start,o=e.subarray(0,Math.min(i(this,B)-a,e.byteLength));r.data.set(o,a);let l={start:a,end:a+o.byteLength};if(m(this,ke,Ze).call(this,r,l),r.written[0].start===0&&r.written[0].end===i(this,B)&&(r.shouldFlush=!0),i(this,_).length>ui){for(let u=0;u<i(this,_).length-1;u++)i(this,_)[u].shouldFlush=!0;m(this,J,le).call(this)}o.byteLength<e.byteLength&&m(this,he,_e).call(this,e.subarray(o.byteLength),t+o.byteLength)},ke=new WeakSet,Ze=function(e,t){let s=0,r=e.written.length-1,a=-1;for(;s<=r;){let o=Math.floor(s+(r-s+1)/2);e.written[o].start<=t.start?(s=o+1,a=o):r=o-1}for(e.written.splice(a+1,0,t),(a===-1||e.written[a].end<t.start)&&a++;a<e.written.length-1&&e.written[a].end>=e.written[a+1].start;)e.written[a].end=Math.max(e.written[a].end,e.written[a+1].end),e.written.splice(a+1,1)},Ee=new WeakSet,Ke=function(e){let s={start:Math.floor(e/i(this,B))*i(this,B),data:new Uint8Array(i(this,B)),written:[],shouldFlush:!1};return i(this,_).push(s),i(this,_).sort((r,a)=>r.start-a.start),i(this,_).indexOf(s)},J=new WeakSet,le=function(e=!1){for(let t=0;t<i(this,_).length;t++){let s=i(this,_)[t];if(!(!s.shouldFlush&&!e)){for(let r of s.written)i(this,K).options.onData?.(s.data.subarray(r.start,r.end),s.start+r.start);i(this,_).splice(t--,1)}}};var di=class extends ze{constructor(e){super(new Te({onData:(t,s)=>e.stream.write({type:"write",data:t,position:s}),chunked:!0,chunkSize:e.options?.chunkSize}))}},Ae=1e3,mi=["avc","hevc","vp9","av1"],pi=["aac","opus"],ci=2082844800,wi=["strict","offset","cross-track-offset"],h,f,fe,k,T,S,$,H,Oe,R,P,Y,Me,Qe,Be,Je,Ie,Ye,De,et,Ue,tt,ue,xe,M,I,We,it,ee,de,me,Fe,q,te,pe,Ne,vi=class{constructor(e){if(d(this,Me),d(this,Be),d(this,Ie),d(this,De),d(this,Ue),d(this,ue),d(this,M),d(this,We),d(this,ee),d(this,me),d(this,q),d(this,pe),d(this,h,void 0),d(this,f,void 0),d(this,fe,void 0),d(this,k,void 0),d(this,T,null),d(this,S,null),d(this,$,Math.floor(Date.now()/1e3)+ci),d(this,H,[]),d(this,Oe,1),d(this,R,[]),d(this,P,[]),d(this,Y,!1),m(this,Me,Qe).call(this,e),e.video=X(e.video),e.audio=X(e.audio),e.fastStart=X(e.fastStart),this.target=e.target,C(this,h,{firstTimestampBehavior:"strict",...e}),e.target instanceof qe)C(this,f,new li(e.target));else if(e.target instanceof Te)C(this,f,new ze(e.target));else if(e.target instanceof Xe)C(this,f,new di(e.target));else throw new Error(`Invalid target: ${e.target}`);m(this,De,et).call(this),m(this,Be,Je).call(this)}addVideoChunk(e,t,s,r){if(!(e instanceof EncodedVideoChunk))throw new TypeError("addVideoChunk's first argument (sample) must be of type EncodedVideoChunk.");if(t&&typeof t!="object")throw new TypeError("addVideoChunk's second argument (meta), when provided, must be an object.");if(s!==void 0&&(!Number.isFinite(s)||s<0))throw new TypeError("addVideoChunk's third argument (timestamp), when provided, must be a non-negative real number.");if(r!==void 0&&!Number.isFinite(r))throw new TypeError("addVideoChunk's fourth argument (compositionTimeOffset), when provided, must be a real number.");let a=new Uint8Array(e.byteLength);e.copyTo(a),this.addVideoChunkRaw(a,e.type,s??e.timestamp,e.duration,t,r)}addVideoChunkRaw(e,t,s,r,a,o){if(!(e instanceof Uint8Array))throw new TypeError("addVideoChunkRaw's first argument (data) must be an instance of Uint8Array.");if(t!=="key"&&t!=="delta")throw new TypeError("addVideoChunkRaw's second argument (type) must be either 'key' or 'delta'.");if(!Number.isFinite(s)||s<0)throw new TypeError("addVideoChunkRaw's third argument (timestamp) must be a non-negative real number.");if(!Number.isFinite(r)||r<0)throw new TypeError("addVideoChunkRaw's fourth argument (duration) must be a non-negative real number.");if(a&&typeof a!="object")throw new TypeError("addVideoChunkRaw's fifth argument (meta), when provided, must be an object.");if(o!==void 0&&!Number.isFinite(o))throw new TypeError("addVideoChunkRaw's sixth argument (compositionTimeOffset), when provided, must be a real number.");if(m(this,pe,Ne).call(this),!i(this,h).video)throw new Error("No video track declared.");if(typeof i(this,h).fastStart=="object"&&i(this,T).samples.length===i(this,h).fastStart.expectedVideoChunks)throw new Error(`Cannot add more video chunks than specified in 'fastStart' (${i(this,h).fastStart.expectedVideoChunks}).`);let l=m(this,ue,xe).call(this,i(this,T),e,t,s,r,a,o);if(i(this,h).fastStart==="fragmented"&&i(this,S)){for(;i(this,P).length>0&&i(this,P)[0].decodeTimestamp<=l.decodeTimestamp;){let u=i(this,P).shift();m(this,M,I).call(this,i(this,S),u)}l.decodeTimestamp<=i(this,S).lastDecodeTimestamp?m(this,M,I).call(this,i(this,T),l):i(this,R).push(l)}else m(this,M,I).call(this,i(this,T),l)}addAudioChunk(e,t,s){if(!(e instanceof EncodedAudioChunk))throw new TypeError("addAudioChunk's first argument (sample) must be of type EncodedAudioChunk.");if(t&&typeof t!="object")throw new TypeError("addAudioChunk's second argument (meta), when provided, must be an object.");if(s!==void 0&&(!Number.isFinite(s)||s<0))throw new TypeError("addAudioChunk's third argument (timestamp), when provided, must be a non-negative real number.");let r=new Uint8Array(e.byteLength);e.copyTo(r),this.addAudioChunkRaw(r,e.type,s??e.timestamp,e.duration,t)}addAudioChunkRaw(e,t,s,r,a){if(!(e instanceof Uint8Array))throw new TypeError("addAudioChunkRaw's first argument (data) must be an instance of Uint8Array.");if(t!=="key"&&t!=="delta")throw new TypeError("addAudioChunkRaw's second argument (type) must be either 'key' or 'delta'.");if(!Number.isFinite(s)||s<0)throw new TypeError("addAudioChunkRaw's third argument (timestamp) must be a non-negative real number.");if(!Number.isFinite(r)||r<0)throw new TypeError("addAudioChunkRaw's fourth argument (duration) must be a non-negative real number.");if(a&&typeof a!="object")throw new TypeError("addAudioChunkRaw's fifth argument (meta), when provided, must be an object.");if(m(this,pe,Ne).call(this),!i(this,h).audio)throw new Error("No audio track declared.");if(typeof i(this,h).fastStart=="object"&&i(this,S).samples.length===i(this,h).fastStart.expectedAudioChunks)throw new Error(`Cannot add more audio chunks than specified in 'fastStart' (${i(this,h).fastStart.expectedAudioChunks}).`);let o=m(this,ue,xe).call(this,i(this,S),e,t,s,r,a);if(i(this,h).fastStart==="fragmented"&&i(this,T)){for(;i(this,R).length>0&&i(this,R)[0].decodeTimestamp<=o.decodeTimestamp;){let l=i(this,R).shift();m(this,M,I).call(this,i(this,T),l)}o.decodeTimestamp<=i(this,T).lastDecodeTimestamp?m(this,M,I).call(this,i(this,S),o):i(this,P).push(o)}else m(this,M,I).call(this,i(this,S),o)}finalize(){if(i(this,Y))throw new Error("Cannot finalize a muxer more than once.");if(i(this,h).fastStart==="fragmented"){for(let t of i(this,R))m(this,M,I).call(this,i(this,T),t);for(let t of i(this,P))m(this,M,I).call(this,i(this,S),t);m(this,me,Fe).call(this,!1)}else i(this,T)&&m(this,ee,de).call(this,i(this,T)),i(this,S)&&m(this,ee,de).call(this,i(this,S));let e=[i(this,T),i(this,S)].filter(Boolean);if(i(this,h).fastStart==="in-memory"){let t;for(let r=0;r<2;r++){let a=re(e,i(this,$)),o=i(this,f).measureBox(a);t=i(this,f).measureBox(i(this,k));let l=i(this,f).pos+o+t;for(let u of i(this,H)){u.offset=l;for(let{data:g}of u.samples)l+=g.byteLength,t+=g.byteLength}if(l<2**32)break;t>=2**32&&(i(this,k).largeSize=!0)}let s=re(e,i(this,$));i(this,f).writeBox(s),i(this,k).size=t,i(this,f).writeBox(i(this,k));for(let r of i(this,H))for(let a of r.samples)i(this,f).write(a.data),a.data=null}else if(i(this,h).fastStart==="fragmented"){let t=i(this,f).pos,s=ti(e);i(this,f).writeBox(s);let r=i(this,f).pos-t;i(this,f).seek(i(this,f).pos-4),i(this,f).writeU32(r)}else{let t=i(this,f).offsets.get(i(this,k)),s=i(this,f).pos-t;i(this,k).size=s,i(this,k).largeSize=s>=2**32,i(this,f).patchBox(i(this,k));let r=re(e,i(this,$));if(typeof i(this,h).fastStart=="object"){i(this,f).seek(i(this,fe)),i(this,f).writeBox(r);let a=t-i(this,f).pos;i(this,f).writeBox(ct(a))}else i(this,f).writeBox(r)}m(this,q,te).call(this),i(this,f).finalize(),C(this,Y,!0)}};return h=new WeakMap,f=new WeakMap,fe=new WeakMap,k=new WeakMap,T=new WeakMap,S=new WeakMap,$=new WeakMap,H=new WeakMap,Oe=new WeakMap,R=new WeakMap,P=new WeakMap,Y=new WeakMap,Me=new WeakSet,Qe=function(e){if(typeof e!="object")throw new TypeError("The muxer requires an options object to be passed to its constructor.");if(!(e.target instanceof ae))throw new TypeError("The target must be provided and an instance of Target.");if(e.video){if(!mi.includes(e.video.codec))throw new TypeError(`Unsupported video codec: ${e.video.codec}`);if(!Number.isInteger(e.video.width)||e.video.width<=0)throw new TypeError(`Invalid video width: ${e.video.width}. Must be a positive integer.`);if(!Number.isInteger(e.video.height)||e.video.height<=0)throw new TypeError(`Invalid video height: ${e.video.height}. Must be a positive integer.`);const t=e.video.rotation;if(typeof t=="number"&&![0,90,180,270].includes(t))throw new TypeError(`Invalid video rotation: ${t}. Has to be 0, 90, 180 or 270.`);if(Array.isArray(t)&&(t.length!==9||t.some(s=>typeof s!="number")))throw new TypeError(`Invalid video transformation matrix: ${t.join()}`);if(e.video.frameRate!==void 0&&(!Number.isInteger(e.video.frameRate)||e.video.frameRate<=0))throw new TypeError(`Invalid video frame rate: ${e.video.frameRate}. Must be a positive integer.`)}if(e.audio){if(!pi.includes(e.audio.codec))throw new TypeError(`Unsupported audio codec: ${e.audio.codec}`);if(!Number.isInteger(e.audio.numberOfChannels)||e.audio.numberOfChannels<=0)throw new TypeError(`Invalid number of audio channels: ${e.audio.numberOfChannels}. Must be a positive integer.`);if(!Number.isInteger(e.audio.sampleRate)||e.audio.sampleRate<=0)throw new TypeError(`Invalid audio sample rate: ${e.audio.sampleRate}. Must be a positive integer.`)}if(e.firstTimestampBehavior&&!wi.includes(e.firstTimestampBehavior))throw new TypeError(`Invalid first timestamp behavior: ${e.firstTimestampBehavior}`);if(typeof e.fastStart=="object"){if(e.video){if(e.fastStart.expectedVideoChunks===void 0)throw new TypeError("'fastStart' is an object but is missing property 'expectedVideoChunks'.");if(!Number.isInteger(e.fastStart.expectedVideoChunks)||e.fastStart.expectedVideoChunks<0)throw new TypeError("'expectedVideoChunks' must be a non-negative integer.")}if(e.audio){if(e.fastStart.expectedAudioChunks===void 0)throw new TypeError("'fastStart' is an object but is missing property 'expectedAudioChunks'.");if(!Number.isInteger(e.fastStart.expectedAudioChunks)||e.fastStart.expectedAudioChunks<0)throw new TypeError("'expectedAudioChunks' must be a non-negative integer.")}}else if(![!1,"in-memory","fragmented"].includes(e.fastStart))throw new TypeError("'fastStart' option must be false, 'in-memory', 'fragmented' or an object.");if(e.minFragmentDuration!==void 0&&(!Number.isFinite(e.minFragmentDuration)||e.minFragmentDuration<0))throw new TypeError("'minFragmentDuration' must be a non-negative number.")},Be=new WeakSet,Je=function(){if(i(this,f).writeBox(pt({holdsAvc:i(this,h).video?.codec==="avc",fragmented:i(this,h).fastStart==="fragmented"})),C(this,fe,i(this,f).pos),i(this,h).fastStart==="in-memory")C(this,k,Se(!1));else if(i(this,h).fastStart!=="fragmented"){if(typeof i(this,h).fastStart=="object"){let e=m(this,Ie,Ye).call(this);i(this,f).seek(i(this,f).pos+e)}C(this,k,Se(!0)),i(this,f).writeBox(i(this,k))}m(this,q,te).call(this)},Ie=new WeakSet,Ye=function(){if(typeof i(this,h).fastStart!="object")return;let e=0,t=[i(this,h).fastStart.expectedVideoChunks,i(this,h).fastStart.expectedAudioChunks];for(let s of t)s&&(e+=8*Math.ceil(.6666666666666666*s),e+=4*s,e+=12*Math.ceil(.6666666666666666*s),e+=4*s,e+=8*s);return e+=4096,e},De=new WeakSet,et=function(){if(i(this,h).video&&C(this,T,{id:1,info:{type:"video",codec:i(this,h).video.codec,width:i(this,h).video.width,height:i(this,h).video.height,rotation:i(this,h).video.rotation??0,decoderConfig:null},timescale:i(this,h).video.frameRate??57600,samples:[],finalizedChunks:[],currentChunk:null,firstDecodeTimestamp:void 0,lastDecodeTimestamp:-1,timeToSampleTable:[],compositionTimeOffsetTable:[],lastTimescaleUnits:null,lastSample:null,compactlyCodedChunkTable:[]}),i(this,h).audio&&(C(this,S,{id:i(this,h).video?2:1,info:{type:"audio",codec:i(this,h).audio.codec,numberOfChannels:i(this,h).audio.numberOfChannels,sampleRate:i(this,h).audio.sampleRate,decoderConfig:null},timescale:i(this,h).audio.sampleRate,samples:[],finalizedChunks:[],currentChunk:null,firstDecodeTimestamp:void 0,lastDecodeTimestamp:-1,timeToSampleTable:[],compositionTimeOffsetTable:[],lastTimescaleUnits:null,lastSample:null,compactlyCodedChunkTable:[]}),i(this,h).audio.codec==="aac")){let e=m(this,Ue,tt).call(this,2,i(this,h).audio.sampleRate,i(this,h).audio.numberOfChannels);i(this,S).info.decoderConfig={codec:i(this,h).audio.codec,description:e,numberOfChannels:i(this,h).audio.numberOfChannels,sampleRate:i(this,h).audio.sampleRate}}},Ue=new WeakSet,tt=function(e,t,s){let a=[96e3,88200,64e3,48e3,44100,32e3,24e3,22050,16e3,12e3,11025,8e3,7350].indexOf(t),o=s,l="";l+=e.toString(2).padStart(5,"0"),l+=a.toString(2).padStart(4,"0"),a===15&&(l+=t.toString(2).padStart(24,"0")),l+=o.toString(2).padStart(4,"0");let u=Math.ceil(l.length/8)*8;l=l.padEnd(u,"0");let g=new Uint8Array(l.length/8);for(let b=0;b<l.length;b+=8)g[b/8]=parseInt(l.slice(b,b+8),2);return g},ue=new WeakSet,xe=function(e,t,s,r,a,o,l){let u=r/1e6,g=(r-(l??0))/1e6,b=a/1e6,U=m(this,We,it).call(this,u,g,e);return u=U.presentationTimestamp,g=U.decodeTimestamp,o?.decoderConfig&&(e.info.decoderConfig===null?e.info.decoderConfig=o.decoderConfig:Object.assign(e.info.decoderConfig,o.decoderConfig)),{presentationTimestamp:u,decodeTimestamp:g,duration:b,data:t,size:t.byteLength,type:s,timescaleUnitsToNextSample:O(b,e.timescale)}},M=new WeakSet,I=function(e,t){i(this,h).fastStart!=="fragmented"&&e.samples.push(t);const s=O(t.presentationTimestamp-t.decodeTimestamp,e.timescale);if(e.lastTimescaleUnits!==null){let a=O(t.decodeTimestamp,e.timescale,!1),o=Math.round(a-e.lastTimescaleUnits);if(e.lastTimescaleUnits+=o,e.lastSample.timescaleUnitsToNextSample=o,i(this,h).fastStart!=="fragmented"){let l=se(e.timeToSampleTable);l.sampleCount===1?(l.sampleDelta=o,l.sampleCount++):l.sampleDelta===o?l.sampleCount++:(l.sampleCount--,e.timeToSampleTable.push({sampleCount:2,sampleDelta:o}));const u=se(e.compositionTimeOffsetTable);u.sampleCompositionTimeOffset===s?u.sampleCount++:e.compositionTimeOffsetTable.push({sampleCount:1,sampleCompositionTimeOffset:s})}}else e.lastTimescaleUnits=0,i(this,h).fastStart!=="fragmented"&&(e.timeToSampleTable.push({sampleCount:1,sampleDelta:O(t.duration,e.timescale)}),e.compositionTimeOffsetTable.push({sampleCount:1,sampleCompositionTimeOffset:s}));e.lastSample=t;let r=!1;if(!e.currentChunk)r=!0;else{let a=t.presentationTimestamp-e.currentChunk.startTimestamp;if(i(this,h).fastStart==="fragmented"){let o=i(this,T)??i(this,S);const l=i(this,h).minFragmentDuration??1;e===o&&t.type==="key"&&a>=l&&(r=!0,m(this,me,Fe).call(this))}else r=a>=.5}r&&(e.currentChunk&&m(this,ee,de).call(this,e),e.currentChunk={startTimestamp:t.presentationTimestamp,samples:[]}),e.currentChunk.samples.push(t)},We=new WeakSet,it=function(e,t,s){const r=i(this,h).firstTimestampBehavior==="strict",a=s.lastDecodeTimestamp===-1;if(r&&a&&t!==0)throw new Error(`The first chunk for your media track must have a timestamp of 0 (received DTS=${t}).Non-zero first timestamps are often caused by directly piping frames or audio data from a MediaStreamTrack into the encoder. Their timestamps are typically relative to the age of thedocument, which is probably what you want.
+
+If you want to offset all timestamps of a track such that the first one is zero, set firstTimestampBehavior: 'offset' in the options.
+`);if(i(this,h).firstTimestampBehavior==="offset"||i(this,h).firstTimestampBehavior==="cross-track-offset"){s.firstDecodeTimestamp===void 0&&(s.firstDecodeTimestamp=t);let l;i(this,h).firstTimestampBehavior==="offset"?l=s.firstDecodeTimestamp:l=Math.min(i(this,T)?.firstDecodeTimestamp??1/0,i(this,S)?.firstDecodeTimestamp??1/0),t-=l,e-=l}if(t<s.lastDecodeTimestamp)throw new Error(`Timestamps must be monotonically increasing (DTS went from ${s.lastDecodeTimestamp*1e6} to ${t*1e6}).`);return s.lastDecodeTimestamp=t,{presentationTimestamp:e,decodeTimestamp:t}},ee=new WeakSet,de=function(e){if(i(this,h).fastStart==="fragmented")throw new Error("Can't finalize individual chunks if 'fastStart' is set to 'fragmented'.");if(e.currentChunk){if(e.finalizedChunks.push(e.currentChunk),i(this,H).push(e.currentChunk),(e.compactlyCodedChunkTable.length===0||se(e.compactlyCodedChunkTable).samplesPerChunk!==e.currentChunk.samples.length)&&e.compactlyCodedChunkTable.push({firstChunk:e.finalizedChunks.length,samplesPerChunk:e.currentChunk.samples.length}),i(this,h).fastStart==="in-memory"){e.currentChunk.offset=0;return}e.currentChunk.offset=i(this,f).pos;for(let t of e.currentChunk.samples)i(this,f).write(t.data),t.data=null;m(this,q,te).call(this)}},me=new WeakSet,Fe=function(e=!0){if(i(this,h).fastStart!=="fragmented")throw new Error("Can't finalize a fragment unless 'fastStart' is set to 'fragmented'.");let t=[i(this,T),i(this,S)].filter(u=>u&&u.currentChunk);if(t.length===0)return;let s=ut(this,Oe)._++;if(s===1){let u=re(t,i(this,$),!0);i(this,f).writeBox(u)}let r=i(this,f).pos,a=$e(s,t);i(this,f).writeBox(a);{let u=Se(!1),g=0;for(let U of t)for(let ie of U.currentChunk.samples)g+=ie.size;let b=i(this,f).measureBox(u)+g;b>=4294967296&&(u.largeSize=!0,b=i(this,f).measureBox(u)+g),u.size=b,i(this,f).writeBox(u)}for(let u of t){u.currentChunk.offset=i(this,f).pos,u.currentChunk.moofOffset=r;for(let g of u.currentChunk.samples)i(this,f).write(g.data),g.data=null}let o=i(this,f).pos;i(this,f).seek(i(this,f).offsets.get(a));let l=$e(s,t);i(this,f).writeBox(l),i(this,f).seek(o);for(let u of t)u.finalizedChunks.push(u.currentChunk),i(this,H).push(u.currentChunk),u.currentChunk=null;e&&m(this,q,te).call(this)},q=new WeakSet,te=function(){i(this,f)instanceof ze&&i(this,f).flush()},pe=new WeakSet,Ne=function(){if(i(this,Y))throw new Error("Cannot add new video or audio chunks after the file has been finalized.")},ft(Re)})();typeof module=="object"&&typeof module.exports=="object"&&Object.assign(module.exports,Mp4Muxer);
+</script>
+<script>
+{
+const W=9984,H=1152,CX=4608;
+const FX=[
+ {id:0,n:'Fasci di luce',d:'Fari dall\'alto che ondeggiano'},
+ {id:1,n:'Nebbia',d:'Fumo morbido che respira'},
+ {id:2,n:'Polvere dorata',d:'Particelle che salgono'},
+ {id:3,n:'Fili',d:'Linee che ondeggiano'}];
+const PAL={
+ harvest:['#0c1a17','#2f5f57','#d9a43a','#f3ebdc'],
+ notte:['#05090c','#142b27','#4f8378','#d9cbb0'],
+ oro:['#120c05','#4a2d0c','#e0a83a','#fff1cf'],
+ blu:['#020814','#0b2a5a','#3b82f6','#cfe3ff'],
+ viola:['#0b0614','#3a1660','#a06cf0','#f0dcff'],
+ rosso:['#100404','#4a0d0d','#e0463a','#ffd9c9'],
+ natale:['#04100a','#0f3a24','#c9302c','#f6e7b0'],
+ bianco:['#1a1a1c','#6b6f78','#e9eef5','#ffffff']};
+const KW={luce:{fx:0},luci:{fx:0},fasci:{fx:0},fari:{fx:0},nebbia:{fx:1},fumo:{fx:1},mist:{fx:1},polvere:{fx:2},particelle:{fx:2},stelle:{fx:2},fili:{fx:3},linee:{fx:3},onde:{fx:3},
+ harvest:{pal:'harvest'},petrolio:{pal:'harvest'},notte:{pal:'notte'},scuro:{pal:'notte'},oro:{pal:'oro'},dorato:{pal:'oro'},caldo:{pal:'oro'},blu:{pal:'blu'},freddo:{pal:'blu'},viola:{pal:'viola'},rosso:{pal:'rosso'},natale:{pal:'natale'},bianco:{pal:'bianco'},pasqua:{pal:'bianco'},
+ calmo:{spd:1,ints:0.8},lento:{spd:1},tranquillo:{spd:1,ints:0.8},veloce:{spd:4},energico:{spd:5,ints:1.3},forte:{ints:1.4},delicato:{ints:0.6},morbido:{ints:0.7},tanto:{dens:1.5},poco:{dens:0.6}};
+
+const S={fx:0,c:PAL.harvest.slice(),spd:2,ints:1,dens:1,dur:15,seed:7,pal:'harvest'};
+try{Object.assign(S,JSON.parse(localStorage.getItem('ledwall-gen')||'{}'))}catch(e){}
+const save=()=>{try{localStorage.setItem('ledwall-gen',JSON.stringify(S))}catch(e){}};
+
+const VS='attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}';
+const FS=`precision highp float;
+uniform vec2 uRes,uOff;uniform float uScale,uTh,uK,uInt,uDen,uSeed,uFx,uMask,uGrid,uGuide;
+uniform vec3 uC0,uC1,uC2,uC3;
+vec4 mod289(vec4 x){return x-floor(x*(1./289.))*289.;}
+float mod289(float x){return x-floor(x*(1./289.))*289.;}
+vec4 perm(vec4 x){return mod289(((x*34.)+1.)*x);}
+float perm(float x){return mod289(((x*34.)+1.)*x);}
+vec4 tis(vec4 r){return 1.79284291400159-.85373472095314*r;}
+float tis(float r){return 1.79284291400159-.85373472095314*r;}
+vec4 grad4(float j,vec4 ip){const vec4 ones=vec4(1.,1.,1.,-1.);vec4 p,s;p.xyz=floor(fract(vec3(j)*ip.xyz)*7.)*ip.z-1.;p.w=1.5-dot(abs(p.xyz),ones.xyz);s=vec4(lessThan(p,vec4(0.)));p.xyz=p.xyz+(s.xyz*2.-1.)*s.www;return p;}
+float sn(vec4 v){const vec4 C=vec4(.138196601125011,.276393202250021,.414589803375032,-.447213595499958);
+vec4 i=floor(v+dot(v,vec4(.309016994374947451)));vec4 x0=v-i+dot(i,C.xxxx);vec4 i0;vec3 isX=step(x0.yzw,x0.xxx);vec3 isYZ=step(x0.zww,x0.yyz);
+i0.x=isX.x+isX.y+isX.z;i0.yzw=1.-isX;i0.y+=isYZ.x+isYZ.y;i0.zw+=1.-isYZ.xy;i0.z+=isYZ.z;i0.w+=1.-isYZ.z;
+vec4 i3=clamp(i0,0.,1.);vec4 i2=clamp(i0-1.,0.,1.);vec4 i1=clamp(i0-2.,0.,1.);
+vec4 x1=x0-i1+C.xxxx;vec4 x2=x0-i2+C.yyyy;vec4 x3=x0-i3+C.zzzz;vec4 x4=x0+C.wwww;i=mod289(i);
+float j0=perm(perm(perm(perm(i.w)+i.z)+i.y)+i.x);
+vec4 j1=perm(perm(perm(perm(i.w+vec4(i1.w,i2.w,i3.w,1.))+i.z+vec4(i1.z,i2.z,i3.z,1.))+i.y+vec4(i1.y,i2.y,i3.y,1.))+i.x+vec4(i1.x,i2.x,i3.x,1.));
+vec4 ip=vec4(1./294.,1./49.,1./7.,0.);vec4 p0=grad4(j0,ip);vec4 p1=grad4(j1.x,ip);vec4 p2=grad4(j1.y,ip);vec4 p3=grad4(j1.z,ip);vec4 p4=grad4(j1.w,ip);
+vec4 nr=tis(vec4(dot(p0,p0),dot(p1,p1),dot(p2,p2),dot(p3,p3)));p0*=nr.x;p1*=nr.y;p2*=nr.z;p3*=nr.w;p4*=tis(dot(p4,p4));
+vec3 m0=max(.6-vec3(dot(x0,x0),dot(x1,x1),dot(x2,x2)),0.);vec2 m1=max(.6-vec2(dot(x3,x3),dot(x4,x4)),0.);m0=m0*m0;m1=m1*m1;
+return 49.*(dot(m0*m0,vec3(dot(p0,x0),dot(p1,x1),dot(p2,x2)))+dot(m1*m1,vec2(dot(p3,x3),dot(p4,x4))));}
+float h1(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7))+uSeed*13.7)*43758.5453);}
+// rumore che torna uguale alla fine del loop: si gira in cerchio nella 4a dimensione
+float ln(vec2 q,float a,float r){return sn(vec4(q,cos(a)*r+uSeed,sin(a)*r));}
+float fbm(vec2 q,float a){float s=0.,w=.5;for(int i=0;i<4;i++){s+=w*ln(q,a,.6);q=q*2.03+vec2(17.3,9.1);w*=.5;}return s;}
+
+vec3 beams(vec2 p,float a){
+ vec3 col=mix(uC0,uC1,smoothstep(-.6,.7,p.y)*.55);
+ float haze=.55+.45*fbm(p*vec2(1.2,2.)+vec2(0.,.3),a);
+ vec3 acc=vec3(0.);
+ for(int i=0;i<13;i++){
+  float fi=float(i)-6.;
+  float hs=h1(vec2(fi,3.));
+  vec2 src=vec2(fi*.72*uDen+(hs-.5)*.2,-.62);
+  float ang=fi*.045+.38*sin(a+hs*6.283+fi*.6)*(.6+.4*hs);
+  vec2 d=vec2(sin(ang),cos(ang));
+  vec2 v=p-src;float al=dot(v,d);float pe=abs(v.x*d.y-v.y*d.x);
+  float w=.018+al*.15;
+  float b=exp(-pe*pe/(w*w))*smoothstep(0.,.25,al)*exp(-al*.9);
+  float core=exp(-pe*pe/(w*w*.08))*smoothstep(0.,.1,al)*exp(-al*2.2);
+  vec3 bc=mix(uC2,uC3,step(.5,fract(hs*7.)));
+  acc+=bc*(b*haze*.75+core*.35);
+ }
+ col+=acc*uInt;
+ col+=uC2*exp(-pow(p.y-.55,2.)*30.)*.12*uInt;
+ return col;}
+
+vec3 mist(vec2 p,float a){
+ vec2 q=p*vec2(.5,.8)*uDen;
+ vec2 w=vec2(fbm(q+vec2(1.7,9.2),a),fbm(q+vec2(8.3,2.8),a+1.));
+ float f=fbm(q+w*1.,a);
+ float g=fbm(q*1.8-w,a+2.);
+ vec3 col=mix(uC0,uC1,smoothstep(-.45,.55,f));
+ col=mix(col,uC2,smoothstep(.2,.75,g)*.45*uInt);
+ col+=uC3*pow(smoothstep(.35,.9,f*g*2.2+.2),2.)*.35*uInt;
+ col+=uC2*exp(-dot(p*vec2(.32,1.4),p*vec2(.32,1.4)))*.18*uInt;
+ return col;}
+
+vec3 dust(vec2 p,float a){
+ vec3 col=mix(uC0,uC1,exp(-dot(p*vec2(.22,1.1),p*vec2(.22,1.1))));
+ float t=a/6.2831853;
+ for(int L=0;L<3;L++){
+  float fl=float(L);
+  float s=(9.+fl*7.)*uDen;
+  float per=floor(s*1.6);
+  vec2 q=p*s;q.y+=t*per*(1.+floor(fl*.5));
+  vec2 c=floor(q);vec2 f=fract(q);
+  vec2 cw=vec2(c.x,mod(c.y,per));
+  float hh=h1(cw+fl*31.);
+  if(hh>.7){
+   vec2 o=vec2(h1(cw+7.),h1(cw+19.));
+   vec2 pp=.3+.4*o+vec2(.06*sin(a*2.+hh*40.),0.);
+   float d=length(f-pp);
+   float r=.05+.06*(1.-fl/3.);
+   float tw=.55+.45*sin(a*3.+hh*80.);
+   float g=exp(-d*d/(r*r))+.3*exp(-d*d/(r*r*3.));
+   col+=mix(uC2,uC3,o.x)*g*tw*(.5+.35*fl)*uInt;
+  }}
+ float ray=0.;
+ for(int i=0;i<5;i++){float fi=float(i)-2.;float ang=fi*.28+.08*sin(a+fi);vec2 d=vec2(sin(ang),cos(ang));vec2 v=p-vec2(0.,-.7);float pe=abs(v.x*d.y-v.y*d.x);ray+=exp(-pe*pe/.02)*exp(-length(v)*.7);}
+ col+=uC2*ray*.12*uInt;
+ return col;}
+
+vec3 lines(vec2 p,float a){
+ vec3 col=mix(uC0,uC1,exp(-dot(p*vec2(.25,1.5),p*vec2(.25,1.5)))*.6);
+ for(int i=0;i<14;i++){
+  float fi=float(i);float hs=h1(vec2(fi,11.));
+  float env=.55+.45*exp(-p.x*p.x*.12);
+  float y=(fi/13.-.5)*.55*uDen;
+  y+=env*(.09*sin(p.x*(.9+hs*.6)+a+hs*6.3)+.05*sin(p.x*(2.1+hs)-a*2.+fi)+.03*ln(vec2(p.x*.6,fi),a,.5));
+  float dy=abs(p.y-y);
+  float w=.0028+.002*hs;
+  float l=exp(-dy*dy/(w*w))+.35*exp(-dy*dy/(w*w*40.));
+  col+=mix(uC2,uC3,smoothstep(-3.,3.,p.x+hs*2.))*l*(.35+.25*hs)*uInt;
+ }
+ return col;}
+
+void main(){
+ vec2 px=uOff+vec2(gl_FragCoord.x,uRes.y-gl_FragCoord.y)*uScale;
+ bool inside=(px.y<768.)||(px.x>=3264.&&px.x<5952.);
+ vec2 p=(px-vec2(${CX}.,576.))/1152.;
+ float a=uTh*uK;
+ vec3 col;
+ if(uFx<.5)col=beams(p,a);else if(uFx<1.5)col=mist(p,a);else if(uFx<2.5)col=dust(p,a);else col=lines(p,a);
+ col=max(col,0.);col=col/(1.+max(col-1.,0.)*.5);
+ col+=(h1(gl_FragCoord.xy+fract(uTh))-.5)/255.;
+ if(uGrid>.5){vec2 m=mod(px,vec2(192.,384.));if(min(m.x,m.y)<uScale*1.2)col*=.45;}
+ if(uGuide>.5&&inside){if(abs(px.x-${CX}.)<uScale*1.5)col=mix(col,vec3(1.,.3,.3),.8);if(abs(px.x-3264.)<uScale*1.5||abs(px.x-5952.)<uScale*1.5)col=mix(col,vec3(1.,.3,.3),.35);}
+ if(uMask>.5&&!inside)col=vec3(0.);
+ else if(!inside)col*=.25;
+ gl_FragColor=vec4(clamp(col,0.,1.),1.);}`;
+
+function mkGL(cv,opt){
+ const gl=cv.getContext('webgl',opt);if(!gl)return null;
+ const sh=(t,s)=>{const o=gl.createShader(t);gl.shaderSource(o,s);gl.compileShader(o);if(!gl.getShaderParameter(o,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(o));return o};
+ const pr=gl.createProgram();gl.attachShader(pr,sh(gl.VERTEX_SHADER,VS));gl.attachShader(pr,sh(gl.FRAGMENT_SHADER,FS));gl.linkProgram(pr);gl.useProgram(pr);
+ const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
+ const l=gl.getAttribLocation(pr,'a');gl.enableVertexAttribArray(l);gl.vertexAttribPointer(l,2,gl.FLOAT,false,0,0);
+ const U={};['uRes','uOff','uScale','uTh','uK','uInt','uDen','uSeed','uFx','uMask','uGrid','uGuide','uC0','uC1','uC2','uC3'].forEach(n=>U[n]=gl.getUniformLocation(pr,n));
+ return {gl,U,cv};}
+const hex=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)/255);
+function draw(R,t,o){
+ const {gl,U,cv}=R;gl.viewport(0,0,cv.width,cv.height);
+ gl.uniform2f(U.uRes,cv.width,cv.height);gl.uniform2f(U.uOff,o.offX||0,o.offY||0);gl.uniform1f(U.uScale,o.scale);
+ gl.uniform1f(U.uTh,2*Math.PI*((t/S.dur)%1));gl.uniform1f(U.uK,S.spd);gl.uniform1f(U.uInt,S.ints);gl.uniform1f(U.uDen,S.dens);
+ gl.uniform1f(U.uSeed,S.seed);gl.uniform1f(U.uFx,S.fx);gl.uniform1f(U.uMask,o.mask?1:0);gl.uniform1f(U.uGrid,o.grid?1:0);gl.uniform1f(U.uGuide,o.guide?1:0);
+ S.c.forEach((c,i)=>gl.uniform3fv(U['uC'+i],hex(c)));
+ gl.drawArrays(gl.TRIANGLES,0,3);}
+
+const $=id=>document.getElementById(id);
+const cv=$('cv'),cvz=$('cvz');
+let P,PZ;
+try{P=mkGL(cv);PZ=mkGL(cvz);}catch(e){$('msg').textContent='Errore grafica: '+e.message;}
+if(!P){$('msg').textContent='Questo browser non ha WebGL: il generatore non può funzionare.';}
+function size(){const d=Math.min(devicePixelRatio||1,2);
+ const w=Math.min(Math.round(cv.clientWidth*d),2496);cv.width=w;cv.height=Math.round(w*H/W);
+ const wz=Math.min(Math.round(cvz.clientWidth*d),1600);cvz.width=wz;cvz.height=Math.round(wz*H/4608);}
+new ResizeObserver(size).observe(cv);
+let playing=true,t0=performance.now(),tp=0;
+function frame(now){
+ if(playing)tp=((now-t0)/1000)%S.dur;
+ const o={grid:$('grid').checked,guide:$('guide').checked,mask:false};
+ if(P&&cv.width)draw(P,tp,{...o,scale:W/cv.width});
+ if(PZ&&$('zoom').checked&&cvz.width)draw(PZ,tp,{...o,scale:4608/cvz.width,offX:CX-2304});
+ $('clock').textContent=tp.toFixed(1)+' / '+S.dur+' s';
+ requestAnimationFrame(frame);}
+requestAnimationFrame(frame);
+$('play').onclick=()=>{playing=!playing;if(playing)t0=performance.now()-tp*1000;$('play').textContent=playing?'Pausa':'Play';};
+$('zoom').onchange=()=>{$('zoomBox').style.display=$('zoom').checked?'block':'none';size();};
+
+$('fx').innerHTML=FX.map(f=>`<button data-fx="${f.id}"><b>${f.n}</b><span>${f.d}</span></button>`).join('');
+$('pal').innerHTML=Object.entries(PAL).map(([k,v])=>`<button data-pal="${k}" title="${k}" aria-label="Colori ${k}">${v.map(c=>`<i style="background:${c}"></i>`).join('')}</button>`).join('');
+const sl=[['spd',v=>['','lenta','calma','media','viva','veloce','forte'][v]],['ints',v=>Math.round(v*100)+'%'],['dens',v=>Math.round(v*100)+'%'],['dur',v=>v+' s'],['seed',v=>'#'+v]];
+function ui(){
+ document.querySelectorAll('[data-fx]').forEach(b=>b.classList.toggle('on',+b.dataset.fx===S.fx));
+ document.querySelectorAll('[data-pal]').forEach(b=>b.classList.toggle('on',b.dataset.pal===S.pal));
+ S.c.forEach((c,i)=>$('c'+i).value=c);
+ sl.forEach(([k,f])=>{$(k).value=S[k];$(k+'O').textContent=f(S[k]);});save();}
+$('fx').onclick=e=>{const b=e.target.closest('[data-fx]');if(b){S.fx=+b.dataset.fx;ui();}};
+$('pal').onclick=e=>{const b=e.target.closest('[data-pal]');if(b){S.pal=b.dataset.pal;S.c=PAL[S.pal].slice();ui();}};
+[0,1,2,3].forEach(i=>$('c'+i).oninput=e=>{S.c[i]=e.target.value;S.pal='';ui();});
+sl.forEach(([k])=>$(k).oninput=e=>{S[k]=+e.target.value;ui();});
+function kw(){const words=$('kw').value.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').split(/[^a-z]+/);let hit=0;
+ words.forEach(w=>{const r=KW[w];if(!r)return;hit++;if('fx'in r)S.fx=r.fx;if(r.pal){S.pal=r.pal;S.c=PAL[r.pal].slice();}['spd','ints','dens'].forEach(k=>{if(k in r)S[k]=r[k]});});
+ if(!hit){$('msg').textContent='Nessuna parola riconosciuta.';return;}
+ S.seed=1+Math.floor(Math.random()*40);ui();$('msg').textContent='';}
+$('kwGo').onclick=kw;$('kw').onkeydown=e=>{if(e.key==='Enter')kw();};
+ui();
+
+// ---------- AI ----------
+const AK='ledwall-gen-ai';
+let AI={prov:'gemini',key:'',model:''};try{Object.assign(AI,JSON.parse(localStorage.getItem(AK)||'{}'))}catch(e){}
+const mask=k=>k?'••••••••'+k.slice(-4):'';
+$('aiProv').value=AI.prov;$('aiKey').value=mask(AI.key);
+const aiStatus=()=>{$('aiMsg').textContent=AI.key?('AI attiva: '+(AI.prov==='gemini'?'Gemini':'Claude')+'. Descrivi il visual che vuoi.'):'Per usarla apri "Chiave AI" qui sotto e incolla la tua chiave.';};aiStatus();
+$('aiSave').onclick=()=>{const k=$('aiKey').value.trim();AI.prov=$('aiProv').value;if(k&&!k.startsWith('••'))AI.key=k;if(!k)AI.key='';AI.model='';
+ try{localStorage.setItem(AK,JSON.stringify(AI))}catch(e){}$('aiKey').value=mask(AI.key);aiStatus();};
+const SYS=`Sei il regista luci di una chiesa (stile "Harvest": petrolio scuro #0c1a17, verde #2f5f57, senape #d9a43a, panna #f3ebdc). Scegli i parametri di uno sfondo animato per un ledwall molto largo (9984x1152) dietro ai testi dei canti. Rispondi SOLO con JSON:
+{"fx":0,"colors":["#fondo","#medio","#luce","#riflesso"],"spd":2,"ints":1,"dens":1,"dur":15,"seed":7,"nota":"una frase in italiano su cosa hai scelto"}
+fx: 0 fasci di luce dall'alto, 1 nebbia/fumo morbido, 2 polvere dorata/particelle che salgono, 3 fili/linee che ondeggiano.
+colors: fondo molto scuro (i testi devono leggersi sopra), medio poco piu chiaro, luce = colore principale delle luci, riflesso = colore chiaro secondario.
+spd 1-6 = cicli per loop (1 calmissimo, 6 veloce). ints 0.3-1.6 = luminosita. dens 0.4-1.8 = quantita. dur 8-30 = secondi del loop. seed 1-40 = variante. Per il culto preferisci movimenti calmi.`;
+async function gemModel(){
+ if(AI.model)return AI.model;
+ const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=200&key='+encodeURIComponent(AI.key));
+ if(!r.ok)throw new Error('chiave Gemini non valida ('+r.status+')');
+ const j=await r.json();const ms=(j.models||[]).filter(m=>(m.supportedGenerationMethods||[]).includes('generateContent')).map(m=>m.name);
+ const ok=ms.filter(n=>/flash/.test(n)&&!/(image|tts|audio|live|thinking|exp|preview|lite)/.test(n));
+ const pick=ok.sort().reverse()[0]||ms.find(n=>/flash/.test(n))||ms[0];
+ if(!pick)throw new Error('nessun modello Gemini disponibile');
+ AI.model=pick;try{localStorage.setItem(AK,JSON.stringify(AI))}catch(e){}return pick;}
+async function askAI(q){
+ if(AI.prov==='gemini'){
+  const m=await gemModel();
+  const r=await fetch('https://generativelanguage.googleapis.com/v1beta/'+m+':generateContent?key='+encodeURIComponent(AI.key),{method:'POST',headers:{'content-type':'application/json'},
+   body:JSON.stringify({systemInstruction:{parts:[{text:SYS}]},contents:[{role:'user',parts:[{text:q}]}],generationConfig:{responseMimeType:'application/json',temperature:1}})});
+  const j=await r.json();if(!r.ok)throw new Error(j.error?.message||('errore '+r.status));
+  return (j.candidates?.[0]?.content?.parts||[]).map(p=>p.text||'').join('');}
+ const r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'content-type':'application/json','x-api-key':AI.key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
+  body:JSON.stringify({model:'claude-haiku-5-5',max_tokens:400,system:SYS,messages:[{role:'user',content:q}]})});
+ const j=await r.json();if(!r.ok)throw new Error(j.error?.message||('errore '+r.status));
+ return (j.content||[]).map(c=>c.text||'').join('');}
+const clamp=(v,a,b,d)=>{v=+v;return isFinite(v)?Math.min(b,Math.max(a,v)):d;};
+async function ai(){
+ const q=$('ai').value.trim();if(!q)return;
+ if(!AI.key){$('aiMsg').textContent='Manca la chiave: apri "Chiave AI".';return;}
+ $('aiGo').disabled=true;$('aiMsg').textContent='Ci penso…';
+ try{const txt=await askAI(q);const o=JSON.parse(txt.slice(txt.indexOf('{'),txt.lastIndexOf('}')+1));
+  S.fx=Math.round(clamp(o.fx,0,3,S.fx));
+  if(Array.isArray(o.colors)&&o.colors.length===4&&o.colors.every(c=>/^#[0-9a-f]{6}$/i.test(c))){S.c=o.colors.map(c=>c.toLowerCase());S.pal='';}
+  S.spd=Math.round(clamp(o.spd,1,6,S.spd));S.ints=clamp(o.ints,.3,1.6,S.ints);S.dens=clamp(o.dens,.4,1.8,S.dens);S.dur=Math.round(clamp(o.dur,8,30,S.dur));S.seed=Math.round(clamp(o.seed,1,40,S.seed));
+  ui();$('aiMsg').textContent=String(o.nota||'Fatto.');
+ }catch(e){$('aiMsg').textContent='AI non riuscita: '+(e.message||e)+(location.hostname.includes('claude')?' (qui dentro Claude l\'AI è bloccata: usala dal sito su GitHub)':'');if(AI.prov==='gemini')AI.model='';}
+ $('aiGo').disabled=false;}
+$('aiGo').onclick=ai;$('ai').onkeydown=e=>{if(e.key==='Enter')ai();};
+
+// ---------- export ----------
+let dl=null;
+const cap=(async()=>{try{dl=await window.claude?.use?.('downloads');}catch(e){}})();
+async function saveFile(name,blob){
+ if(dl){try{await dl.save({filename:name,data:blob});return true;}catch(e){if(e&&e.code==='declined')return false;}}
+ const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000);return true;}
+async function pickCfg(w,h,fps){
+ const br=Math.round(w*h*fps*0.12);
+ const list=(w*h>4e6?['avc1.64003C','avc1.64003D','avc1.64003E','avc1.640034']:['avc1.640034','avc1.640033','avc1.64003C','avc1.4d0034','avc1.42e034']).map(c=>({codec:c,mux:'avc',avc:{format:'avc'}}));
+ list.push({codec:'vp09.00.61.08',mux:'vp9'},{codec:'vp09.00.51.08',mux:'vp9'});
+ for(const L of list){const cfg={codec:L.codec,width:w,height:h,bitrate:br,framerate:fps,latencyMode:'quality'};if(L.avc)cfg.avc=L.avc;
+  try{const r=await VideoEncoder.isConfigSupported(cfg);if(r.supported)return {cfg,mux:L.mux};}catch(e){}}
+ return null;}
+async function encode(w,h,offX,fps,label,onP){
+ const ec=document.createElement('canvas');ec.width=w;ec.height=h;
+ const R=mkGL(ec,{preserveDrawingBuffer:true,antialias:false});
+ if(!R)throw new Error('WebGL non disponibile');
+ if(R.gl.drawingBufferWidth!==w||R.gl.drawingBufferHeight!==h)throw new Error('questo dispositivo non disegna '+w+'×'+h+'. Usa "Piena in 2 metà" o "Metà".');
+ const pc=await pickCfg(w,h,fps);if(!pc)throw new Error('questo browser non sa codificare video '+w+'×'+h+'. Prova "Metà" o Brave/Chrome sul PC.');
+ const muxer=new Mp4Muxer.Muxer({target:new Mp4Muxer.ArrayBufferTarget(),video:{codec:pc.mux,width:w,height:h,frameRate:fps},fastStart:'in-memory'});
+ let err=null;
+ const enc=new VideoEncoder({output:(c,m)=>muxer.addVideoChunk(c,m),error:e=>{err=e}});
+ enc.configure(pc.cfg);
+ const N=Math.round(S.dur*fps),us=1e6/fps,mask=$('mask').checked;
+ for(let i=0;i<N;i++){
+  if(err)throw err;
+  draw(R,i/fps,{scale:offX===null?W/w:1,offX:offX||0,mask,grid:false,guide:false});
+  const f=new VideoFrame(ec,{timestamp:Math.round(i*us),duration:Math.round(us)});
+  enc.encode(f,{keyFrame:i%fps===0});f.close();
+  while(enc.encodeQueueSize>3)await new Promise(r=>setTimeout(r,2));
+  if(i%5===0){onP(i/N,label);await new Promise(r=>setTimeout(r,0));}
+ }
+ await enc.flush();if(err)throw err;enc.close();muxer.finalize();
+ R.gl.getExtension('WEBGL_lose_context')?.loseContext();
+ return {blob:new Blob([muxer.target.buffer],{type:'video/mp4'}),codec:pc.cfg.codec};}
+$('go').onclick=async()=>{
+ if(!('VideoEncoder'in window)){$('msg').textContent='Questo browser non può creare video. Usa Safari aggiornato (iOS 17+) o Brave sul PC.';return;}
+ const fmt=$('fmt').value,fps=+$('fps').value,go=$('go');go.disabled=true;playing=false;
+ const name=(FX[S.fx].n.toLowerCase().replace(/\s+/g,'-'))+'_'+(S.pal||'custom')+'_'+S.seed+'_'+S.dur+'s';
+ const onP=(p,l)=>{$('bar').style.width=(p*100).toFixed(1)+'%';$('msg').textContent=l+' '+Math.round(p*100)+'%';};
+ const t=performance.now();
+ try{
+  const jobs=fmt==='half'?[[4992,576,null,'']]:fmt==='full'?[[9984,1152,null,'']]:[[4992,1152,0,'_sx'],[4992,1152,4992,'_dx']];
+  const out=[];
+  for(const [w,h,off,suf] of jobs){
+   const r=await encode(w,h,off,fps,'Creo '+w+'×'+h+(suf?' ('+(suf==='_sx'?'sinistra':'destra')+')':''),onP);
+   out.push([name+'_'+(off===null?w+'x'+h:'9984x1152'+suf)+'.mp4',r.blob]);}
+  $('bar').style.width='100%';
+  const mb=out.reduce((s,[,b])=>s+b.size,0)/1048576;
+  $('msg').textContent='Pronto in '+((performance.now()-t)/1000).toFixed(0)+' s, '+mb.toFixed(1)+' MB. Salvo…';
+  for(const [n,b] of out)await saveFile(n,b);
+  $('msg').textContent='Fatto: '+out.map(o=>o[0]).join(', ')+' ('+mb.toFixed(1)+' MB).';
+ }catch(e){$('msg').textContent='Non riuscito: '+(e.message||e);}
+ go.disabled=false;playing=true;t0=performance.now()-tp*1000;};
+}
+</script>
+</body>
+</html>
