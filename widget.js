@@ -69,7 +69,7 @@ try { extra = fmX.fileExists(pX) ? JSON.parse(fmX.readString(pX)) : [{ tipo: "st
 // Extra messi da remoto (da Claude, quando Benni li chiede in chat): si aggiungono a quelli del telefono senza toccarli.
 // Si possono togliere dal widget come gli altri (il "togli" resta salvato sul telefono in ledwall-extra-tolti.json).
 const EXTRA_REMOTI = [
-  { tipo: "straordinario", s: "2026-12-04T05:00", e: "2026-12-04T06:00" }, // ven 4 dic: entra alle 5
+  { tipo: "turno", s: "2026-12-04T17:00", e: "2026-12-04T22:00" },         // ven 4 dic: entra alle 17 (al posto del turno normale)
   { tipo: "casa", s: "2026-12-07T00:00", e: "2026-12-09T00:00" },          // lun 7 e mar 8 dic: a casa
 ];
 const keyX = x => x.tipo + "|" + x.s + "|" + x.e;
@@ -82,7 +82,7 @@ const salvaExtra = () => {
   fmX.writeString(pT, JSON.stringify(tolti));
   fmX.writeString(pX, JSON.stringify(extra.filter(x => !x.remoto)));
 };
-const COL_X = { straordinario: "bf5af2", malattia: "ff453a", casa: "30b0c7" }, NOME_X = { straordinario: "Straordinario", malattia: "Malattia", casa: "A casa" };
+const COL_X = { straordinario: "bf5af2", malattia: "ff453a", casa: "30b0c7", turno: "ff9f0a" }, NOME_X = { straordinario: "Straordinario", malattia: "Malattia", casa: "A casa", turno: "Lavoro" };
 const ASSENZA = { malattia: 1, casa: 1 };
 const oraTxt = x => { const m = String(x || "").trim().match(/^(\d{1,2})(?:[:.,](\d{1,2}))?$/); if (!m || +m[1] > 24 || +(m[2] || 0) > 59) return null; return pad(+m[1]) + ":" + pad(+(m[2] || 0)); };
 const SEGNA = (typeof LAVORO !== "undefined" && LAVORO && !config.runsInWidget && args.queryParameters) ? args.queryParameters.segna : null;
@@ -91,7 +91,7 @@ if (SEGNA && /^\d{4}-\d\d-\d\d$/.test(SEGNA)) {
   const delGiorno = extra.filter(x => x.s.slice(0, 10) <= SEGNA && SEGNA <= x.e.slice(0, 10) && !(x.e.slice(0, 10) === SEGNA && x.e.slice(11) === "00:00" && x.s.slice(0, 10) !== SEGNA));
   const m = new Alert(); m.title = titolo.charAt(0).toUpperCase() + titolo.slice(1); m.message = "Cosa vuoi segnare?";
   m.addAction("⏱ Straordinario"); m.addAction("🤒 Malattia"); m.addAction("🏠 Rimasto a casa");
-  delGiorno.forEach(x => m.addDestructiveAction("Togli " + NOME_X[x.tipo].toLowerCase() + (x.tipo === "straordinario" ? " " + x.s.slice(11) + "–" + x.e.slice(11) : "")));
+  delGiorno.forEach(x => m.addDestructiveAction("Togli " + NOME_X[x.tipo].toLowerCase() + (x.tipo === "straordinario" || x.tipo === "turno" ? " " + x.s.slice(11) + "–" + x.e.slice(11) : "")));
   m.addCancelAction("Annulla");
   const sc = await m.presentSheet();
   if (sc === 0) {
@@ -122,7 +122,9 @@ if (typeof LAVORO !== "undefined" && LAVORO) {
   extra.forEach(x => lavoro.push({ s: new Date(x.s), e: new Date(x.e), all: false, t: NOME_X[x.tipo], cal: NOME_X[x.tipo], col: { hex: COL_X[x.tipo] }, tipo: x.tipo }));
   daCal.forEach(l => { const [a, b] = l.all ? [new Date(ds(l.s) + "T00:00"), new Date(ds(new Date(l.e.getTime() - 1)) + "T00:00")] : intervallo(l); if (l.all) b.setDate(b.getDate() + 1); const tp = /^malattia$/i.test(l.cal.trim()) ? "malattia" : "casa"; lavoro.push({ s: a, e: b, all: false, t: NOME_X[tp], cal: NOME_X[tp], col: { hex: COL_X[tp] }, tipo: tp }); });
   // nei giorni a casa il turno normale non c'è: lo taglio
-  const casa = lavoro.filter(l => ASSENZA[l.tipo]).map(l => [l.s, l.e]);
+  // un "turno" con orario diverso sostituisce il turno normale di quel giorno
+  const casa = lavoro.filter(l => ASSENZA[l.tipo]).map(l => [l.s, l.e])
+    .concat(lavoro.filter(l => l.tipo === "turno").map(l => { const a = new Date(ds(l.s) + "T00:00"), b = new Date(ds(l.e) + "T00:00"); b.setDate(b.getDate() + 1); return [a, b]; }));
   if (casa.length) {
     const nuovo = [];
     lavoro.forEach(l => {
