@@ -71,6 +71,7 @@ try { extra = fmX.fileExists(pX) ? JSON.parse(fmX.readString(pX)) : [{ tipo: "st
 const EXTRA_REMOTI = [
   { tipo: "turno", s: "2026-12-04T17:00", e: "2026-12-04T22:00" },         // ven 4 dic: entra alle 17 (al posto del turno normale)
   { tipo: "casa", s: "2026-12-07T00:00", e: "2026-12-09T00:00" },          // lun 7 e mar 8 dic: a casa
+  { tipo: "casa", s: "2026-12-24T00:00", e: "2027-01-09T00:00" },          // a casa 24 dic - 8 gen (chiusura + 28-30 dic), si riprende lun 11 gen
 ];
 const keyX = x => x.tipo + "|" + x.s + "|" + x.e;
 const pT = fmX.joinPath(fmX.documentsDirectory(), "ledwall-extra-tolti.json");
@@ -229,7 +230,10 @@ function barreSettimana(lunedi, larg, alt, cw, gap, celle) {
     pezzo(sx, x1, sa, sx === x0, true);
     const ia = Math.max(x0, xm0), ib = Math.min(x1, xm1), dentro = ib - ia > 30;
     const ta = dentro ? ia : x0, tb = dentro ? ib : x1;
-    if (tb - ta > 24) c.testo((l.cal || "Lavoro").toUpperCase(), new Rect(ta, y, tb - ta, hb), ["ffffff", 0.4], dentro);
+    // nome intero se ci sta, altrimenti l'iniziale nel quadratino (A casa → C)
+    const nome = (l.cal || "Lavoro").toUpperCase(), ini = (nome.replace(/^A /, "")[0] || "");
+    if (tb - ta > 24) c.testo(nome, new Rect(ta, y, tb - ta, hb), ["ffffff", 0.4], dentro);
+    else if (tb - ta >= 7) c.testo(ini, new Rect(ta, y, tb - ta, hb), ["000000", 0.85], false); // iniziale nera
   });
   // giorno di oggi: solo una cornice, interrotta solo sul lato dove la barra la attraversa davvero
   const oggi0 = new Date(); oggi0.setHours(0, 0, 0, 0); const gi = Math.round((oggi0 - t0) / 864e5);
