@@ -73,7 +73,7 @@ const EXTRA_REMOTI = [
   { tipo: "casa", s: "2026-12-07T00:00", e: "2026-12-09T00:00" },          // lun 7 e mar 8 dic: a casa
   { tipo: "casa", s: "2026-12-24T00:00", e: "2027-01-09T00:00" },          // a casa 24 dic - 8 gen (chiusura + 28-30 dic), si riprende lun 11 gen
 ];
-const STILE_CASA = "ore";
+const STILE_CASA = "cella";
 const keyX = x => x.tipo + "|" + x.s + "|" + x.e;
 const pT = fmX.joinPath(fmX.documentsDirectory(), "ledwall-extra-tolti.json");
 let tolti = [];
