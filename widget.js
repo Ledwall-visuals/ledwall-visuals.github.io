@@ -124,7 +124,9 @@ if (typeof LAVORO !== "undefined" && LAVORO) {
   const tipoCal = c => /^malattia$/i.test(c) ? "malattia" : /^a casa$/i.test(c) ? "casa" : /^lavoro$/i.test(c) ? "permesso" : null;
   const daCal = lavoro.filter(l => tipoCal((l.cal || "").trim()));
   lavoro = lavoro.filter(l => !daCal.includes(l));
-  extra.forEach(x => lavoro.push({ s: new Date(x.s), e: new Date(x.e), all: false, t: NOME_X[x.tipo], cal: NOME_X[x.tipo], col: { hex: COL_X[x.tipo] }, tipo: x.tipo }));
+  // un "turno" con orario diverso prende il nome dalla fascia in cui inizia (17-22 → Pomeriggio)
+  const fascia = d => { const h = d.getHours(); return h >= 5 && h < 14 ? "Mattina" : h >= 14 && h < 22 ? "Pomeriggio" : "Notte"; };
+  extra.forEach(x => { const nm = x.tipo === "turno" ? fascia(new Date(x.s)) : NOME_X[x.tipo]; lavoro.push({ s: new Date(x.s), e: new Date(x.e), all: false, t: nm, cal: nm, col: { hex: COL_X[x.tipo] }, tipo: x.tipo }); });
   daCal.forEach(l => { const tp = tipoCal(l.cal.trim()); const [a, b] = l.all ? [new Date(ds(l.s) + "T00:00"), new Date(ds(new Date(l.e.getTime() - 1)) + "T00:00")] : [l.s, l.e]; if (l.all) b.setDate(b.getDate() + 1); lavoro.push({ s: a, e: b, all: false, t: NOME_X[tp], cal: NOME_X[tp], col: { hex: COL_X[tp] }, tipo: tp }); });
   // i turni normali diventano un pezzo per giorno alle loro ore, poi tolgo le ore di assenza (a casa, malattia, permesso)
   // e i giorni in cui c'è un "turno" con orario diverso
@@ -225,7 +227,7 @@ function barreSettimana(lunedi, larg, alt, cw, gap, celle) {
       if (STILE_CASA === "cella") {
         if (fer) continue; // sabato e domenica niente CASA
         const p = new PathR(); p.addRoundedRect(new Rect(i * (cw + gap), 0, cw, alt), 6, 6); c.addPath(p); c.setFillColor(new Color(l.col.hex, 0.45)); c.fillPath();
-        c.testo(l.tipo === "casa" ? "CASA" : "MAL", new Rect(i * (cw + gap), Math.round(alt / 2 - 5), cw, 18), ["000000", 0.85], false);
+        c.testo(l.tipo === "casa" ? "CASA" : "MAL", new Rect(i * (cw + gap), Math.round(alt / 2 - 5), cw, 18), ["000000", 0.85], true);
         continue;
       }
       if (fer) continue;
@@ -234,16 +236,12 @@ function barreSettimana(lunedi, larg, alt, cw, gap, celle) {
       else segmenti.push([l, new Date(d0.getTime() + 36e5), new Date(d1.getTime() - 36e5)]);
     }
   });
-  // un turno che passa la mezzanotte (Notte 22-6) sta tutto nel riquadro del giorno in cui inizia, attaccato alla fine del giorno.
-  // Niente barre nei riquadri vuoti (giorni fuori dal calendario).
-  const diviso = segmenti.map(([l, a, b]) => {
-    const m = new Date(a); m.setHours(24, 0, 0, 0);
-    return b > m && b - a <= 864e5 ? [l, new Date(m - (b - a)), m] : [l, a, b];
-  });
+  // niente barre nei riquadri vuoti (giorni fuori dal calendario); la Notte resta a cavallo tra i due giorni
+  const diviso = segmenti;
   const vuoto = dt => { const i = Math.floor((dt - t0) / 864e5); return celle && celle.length && !celle[i]; };
   diviso.forEach(([l, a, b]) => {
     if (b <= t0 || a >= t1 || vuoto(a)) return;
-    const x0 = xOf(a < t0 ? t0 : a), x1 = xOf(new Date((b > t1 ? t1 : b) - 1)); if (x1 - x0 < 3) return;
+    const x0 = xOf(a < t0 ? t0 : a), x1 = xOf(b > t1 ? t1 : b); if (x1 - x0 < 3) return;
     barre.push([x0, x1]);
     const col = l.col ? l.col.hex : "ff9f0a", r = 4;
     // tratti con la stessa trasparenza uniti in una sola forma; arrotondati solo gli estremi esterni (niente righine o giunture)
@@ -263,8 +261,8 @@ function barreSettimana(lunedi, larg, alt, cw, gap, celle) {
     const ta = dentro ? ia : x0, tb = dentro ? ib : x1;
     // nome intero se ci sta, altrimenti l'iniziale nel quadratino (A casa → C)
     const nome = (l.cal || "Lavoro").toUpperCase(), ini = nome.replace(/^A /, "")[0] || "";
-    if (tb - ta > 24 && ini) c.testo(nome.replace(/^A /, ""), new Rect(ta, y, tb - ta, hb), ["000000", 0.85], false);
-    else if (ini && tb - ta >= 7) c.testo(ini, new Rect(ta, y, tb - ta, hb), ["000000", 0.85], false); // iniziale nera
+    if (tb - ta > 24 && ini) c.testo(nome.replace(/^A /, ""), new Rect(ta, y, tb - ta, hb), ["000000", 0.85], true);
+    else if (ini && tb - ta >= 7) c.testo(ini, new Rect(ta, y, tb - ta, hb), ["000000", 0.85], true); // iniziale "bucata": scura anche con la tinta di iOS
   });
   // giorno di oggi: solo una cornice, interrotta solo sul lato dove la barra la attraversa davvero
   const oggi0 = new Date(); oggi0.setHours(0, 0, 0, 0); const gi = Math.round((oggi0 - t0) / 864e5);
