@@ -71,8 +71,7 @@ try { extra = fmX.fileExists(pX) ? JSON.parse(fmX.readString(pX)) : [{ tipo: "st
 const EXTRA_REMOTI = [
   { tipo: "turno", s: "2026-12-04T17:00", e: "2026-12-04T22:00" },         // ven 4 dic: entra alle 17 (al posto del turno normale)
   { tipo: "casa", s: "2026-12-07T00:00", e: "2026-12-09T00:00" },          // lun 7 e mar 8 dic: a casa
-  { tipo: "casa", s: "2026-12-24T00:00", e: "2026-12-28T00:00" },          // chiusura aziendale 24-27 dic (28-30 si lavora)
-  { tipo: "casa", s: "2026-12-31T00:00", e: "2027-01-09T00:00" },          // chiusura aziendale 31 dic - 8 gen (si riprende lun 11 gen)
+  { tipo: "casa", s: "2026-12-24T00:00", e: "2027-01-09T00:00" },          // a casa 24 dic - 8 gen (chiusura + 28-30 dic), si riprende lun 11 gen
 ];
 const keyX = x => x.tipo + "|" + x.s + "|" + x.e;
 const pT = fmX.joinPath(fmX.documentsDirectory(), "ledwall-extra-tolti.json");
