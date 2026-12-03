@@ -66,7 +66,22 @@ function intervallo(l) {
 const fmX = FileManager.local(), pX = fmX.joinPath(fmX.documentsDirectory(), "ledwall-extra.json");
 let extra = [];
 try { extra = fmX.fileExists(pX) ? JSON.parse(fmX.readString(pX)) : [{ tipo: "straordinario", s: "2026-11-21T06:00", e: "2026-11-21T12:00" }]; } catch (e) { extra = []; }
-const salvaExtra = () => fmX.writeString(pX, JSON.stringify(extra));
+// Extra messi da remoto (da Claude, quando Benni li chiede in chat): si aggiungono a quelli del telefono senza toccarli.
+// Si possono togliere dal widget come gli altri (il "togli" resta salvato sul telefono in ledwall-extra-tolti.json).
+const EXTRA_REMOTI = [
+  { tipo: "straordinario", s: "2026-12-04T05:00", e: "2026-12-04T06:00" }, // ven 4 dic: entra alle 5
+  { tipo: "casa", s: "2026-12-07T00:00", e: "2026-12-09T00:00" },          // lun 7 e mar 8 dic: a casa
+];
+const keyX = x => x.tipo + "|" + x.s + "|" + x.e;
+const pT = fmX.joinPath(fmX.documentsDirectory(), "ledwall-extra-tolti.json");
+let tolti = [];
+try { tolti = fmX.fileExists(pT) ? JSON.parse(fmX.readString(pT)) : []; } catch (e) { tolti = []; }
+EXTRA_REMOTI.forEach(r => { if (!tolti.includes(keyX(r)) && !extra.some(x => keyX(x) === keyX(r))) extra.push(Object.assign({ remoto: true }, r)); });
+const salvaExtra = () => {
+  EXTRA_REMOTI.forEach(r => { if (!extra.some(x => keyX(x) === keyX(r)) && !tolti.includes(keyX(r))) tolti.push(keyX(r)); });
+  fmX.writeString(pT, JSON.stringify(tolti));
+  fmX.writeString(pX, JSON.stringify(extra.filter(x => !x.remoto)));
+};
 const COL_X = { straordinario: "bf5af2", malattia: "ff453a", casa: "30b0c7" }, NOME_X = { straordinario: "Straordinario", malattia: "Malattia", casa: "A casa" };
 const ASSENZA = { malattia: 1, casa: 1 };
 const oraTxt = x => { const m = String(x || "").trim().match(/^(\d{1,2})(?:[:.,](\d{1,2}))?$/); if (!m || +m[1] > 24 || +(m[2] || 0) > 59) return null; return pad(+m[1]) + ":" + pad(+(m[2] || 0)); };
