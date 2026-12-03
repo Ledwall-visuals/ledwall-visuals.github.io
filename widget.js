@@ -35,7 +35,7 @@ const hm = dt => pad(dt.getHours()) + ":" + pad(dt.getMinutes());
 let lavoro = [];
 // i turni di lavoro li vede solo chi ha "const LAVORO = true" nello script (Benni)
 if (typeof LAVORO !== "undefined" && LAVORO) try {
-  const cals = (await Calendar.forEvents()).filter(c => calNomi.length ? calNomi.includes(c.title.trim().toLowerCase()) : /^(mattin[ao]|pomeriggio|notte|straordinari[oi]|malattia|a casa)$/i.test(c.title.trim()));
+  const cals = (await Calendar.forEvents()).filter(c => calNomi.length ? calNomi.includes(c.title.trim().toLowerCase()) : /^(mattin[ao]|pomeriggio|notte|straordinari[oi]|malattia|a casa|lavoro)$/i.test(c.title.trim()));
   if (cals.length) {
     const da = new Date(); da.setDate(1); da.setDate(da.getDate() - 7); da.setHours(0, 0, 0, 0);
     const a = new Date(da); a.setDate(a.getDate() + 60);
@@ -82,8 +82,8 @@ const salvaExtra = () => {
   fmX.writeString(pT, JSON.stringify(tolti));
   fmX.writeString(pX, JSON.stringify(extra.filter(x => !x.remoto)));
 };
-const COL_X = { straordinario: "bf5af2", malattia: "ff453a", casa: "30b0c7", turno: "ff9f0a" }, NOME_X = { straordinario: "Straordinario", malattia: "Malattia", casa: "A casa", turno: "Lavoro" };
-const ASSENZA = { malattia: 1, casa: 1 };
+const COL_X = { straordinario: "bf5af2", malattia: "ff453a", casa: "30b0c7", turno: "ff9f0a", permesso: "ffd60a" }, NOME_X = { straordinario: "Straordinario", malattia: "Malattia", casa: "A casa", turno: "Lavoro", permesso: "Permesso" };
+const ASSENZA = { malattia: 1, casa: 1, permesso: 1 };
 const oraTxt = x => { const m = String(x || "").trim().match(/^(\d{1,2})(?:[:.,](\d{1,2}))?$/); if (!m || +m[1] > 24 || +(m[2] || 0) > 59) return null; return pad(+m[1]) + ":" + pad(+(m[2] || 0)); };
 const SEGNA = (typeof LAVORO !== "undefined" && LAVORO && !config.runsInWidget && args.queryParameters) ? args.queryParameters.segna : null;
 if (SEGNA && /^\d{4}-\d\d-\d\d$/.test(SEGNA)) {
@@ -116,34 +116,24 @@ if (SEGNA && /^\d{4}-\d\d-\d\d$/.test(SEGNA)) {
   } else if (sc >= 3) { const x = delGiorno[sc - 3]; extra = extra.filter(y => y !== x); salvaExtra(); }
 }
 if (typeof LAVORO !== "undefined" && LAVORO) {
-  // eventi dei calendari "Straordinario" / "Malattia" / "A casa" trattati come quelli segnati dal widget
-  const daCal = lavoro.filter(l => /^(malattia|a casa)$/i.test((l.cal || "").trim()));
+  // eventi dei calendari "Malattia" / "A casa" / "Lavoro" (permessi) trattati come quelli segnati dal widget
+  const tipoCal = c => /^malattia$/i.test(c) ? "malattia" : /^a casa$/i.test(c) ? "casa" : /^lavoro$/i.test(c) ? "permesso" : null;
+  const daCal = lavoro.filter(l => tipoCal((l.cal || "").trim()));
   lavoro = lavoro.filter(l => !daCal.includes(l));
   extra.forEach(x => lavoro.push({ s: new Date(x.s), e: new Date(x.e), all: false, t: NOME_X[x.tipo], cal: NOME_X[x.tipo], col: { hex: COL_X[x.tipo] }, tipo: x.tipo }));
-  daCal.forEach(l => { const [a, b] = l.all ? [new Date(ds(l.s) + "T00:00"), new Date(ds(new Date(l.e.getTime() - 1)) + "T00:00")] : intervallo(l); if (l.all) b.setDate(b.getDate() + 1); const tp = /^malattia$/i.test(l.cal.trim()) ? "malattia" : "casa"; lavoro.push({ s: a, e: b, all: false, t: NOME_X[tp], cal: NOME_X[tp], col: { hex: COL_X[tp] }, tipo: tp }); });
-  // nei giorni a casa il turno normale non c'è: lo taglio
-  // un "turno" con orario diverso sostituisce il turno normale di quel giorno
-  const casa = lavoro.filter(l => ASSENZA[l.tipo]).map(l => [l.s, l.e])
+  daCal.forEach(l => { const tp = tipoCal(l.cal.trim()); const [a, b] = l.all ? [new Date(ds(l.s) + "T00:00"), new Date(ds(new Date(l.e.getTime() - 1)) + "T00:00")] : [l.s, l.e]; if (l.all) b.setDate(b.getDate() + 1); lavoro.push({ s: a, e: b, all: false, t: NOME_X[tp], cal: NOME_X[tp], col: { hex: COL_X[tp] }, tipo: tp }); });
+  // i turni normali diventano un pezzo per giorno alle loro ore, poi tolgo le ore di assenza (a casa, malattia, permesso)
+  // e i giorni in cui c'è un "turno" con orario diverso
+  const via = lavoro.filter(l => ASSENZA[l.tipo]).map(l => [l.s, l.e])
     .concat(lavoro.filter(l => l.tipo === "turno").map(l => { const a = new Date(ds(l.s) + "T00:00"), b = new Date(ds(l.e) + "T00:00"); b.setDate(b.getDate() + 1); return [a, b]; }));
-  if (casa.length) {
-    const nuovo = [];
-    lavoro.forEach(l => {
-      if (l.tipo) { nuovo.push(l); return; }
-      let pezzi = [intervallo(l)];
-      casa.forEach(([ca, cb]) => { pezzi = pezzi.flatMap(([a, b]) => (cb <= a || ca >= b) ? [[a, b]] : [[a, ca], [cb, b]].filter(([u, v]) => v - u > 36e5)); });
-      if (pezzi.length === 1 && +pezzi[0][0] === +intervallo(l)[0] && +pezzi[0][1] === +intervallo(l)[1]) { nuovo.push(l); return; }
-      // i tagli seguono l'orario del turno: finisce all'ora di fine del giorno prima, riprende all'ora di inizio
-      const h = ORE_H[(l.cal || "").trim().toLowerCase()];
-      if (h) pezzi = pezzi.map(([a, b]) => {
-        const a2 = new Date(a), b2 = new Date(b);
-        if (casa.some(([, cb]) => +cb === +a)) a2.setHours(h[0], 0, 0, 0);
-        if (h[1] > h[0] && casa.some(([ca]) => +ca === +b)) { b2.setHours(h[1], 0, 0, 0); b2.setDate(b2.getDate() - 1); }
-        return [a2, b2];
-      }).filter(([a, b]) => b - a > 36e5);
-      pezzi.forEach(([a, b]) => nuovo.push(Object.assign({}, l, { s: a, e: b, all: false })));
-    });
-    lavoro = nuovo;
-  }
+  const nuovo = [];
+  lavoro.forEach(l => {
+    if (l.tipo) { nuovo.push(l); return; }
+    let pezzi = perGiorno(l);
+    via.forEach(([ca, cb]) => { pezzi = pezzi.flatMap(([a, b]) => (cb <= a || ca >= b) ? [[a, b]] : [[a, ca], [cb, b]].filter(([u, v]) => v - u >= 15 * 6e4)); });
+    pezzi.forEach(([a, b]) => nuovo.push(Object.assign({}, l, { s: a, e: b, all: false })));
+  });
+  lavoro = nuovo;
 }
 // registratore di disegno: le stesse istruzioni vengono disegnate in un canvas (WebView) per poter "ritagliare" la scritta
 // dalla barra (con la tinta di iOS ogni colore diventa bianco, un buco invece resta del colore dello sfondo).
@@ -187,6 +177,19 @@ function inDrawContext(rec) {
 }
 async function disegna(rec) { return (await inCanvas(rec)) || inDrawContext(rec); }
 
+// un turno di più giorni (es. Mattina lun-ven) diventa un pezzo per ogni giorno lun-ven, alle sue ore (6-14, 14-22, 22-6)
+function perGiorno(l) {
+  const [A, B] = intervallo(l), h = ORE_H[(l.cal || "").trim().toLowerCase()];
+  if (l.tipo || !h || B - A <= 864e5) return [[A, B]];
+  const out = [], d = new Date(A); d.setHours(0, 0, 0, 0);
+  for (; d < B; d.setDate(d.getDate() + 1)) {
+    const g = d.getDay(); if (g === 0 || g === 6) continue;
+    const a = new Date(d); a.setHours(h[0], 0, 0, 0);
+    const b = new Date(d); if (h[1] <= h[0]) b.setDate(b.getDate() + 1); b.setHours(h[1], 0, 0, 0);
+    const u = a < A ? A : a, v = b > B ? B : b; if (v - u >= 36e5) out.push([u, v]);
+  }
+  return out;
+}
 // barra dei turni di lavoro su una settimana: una riga continua da lunedì all'ora di inizio fino all'ora di fine
 function barreSettimana(lunedi, larg, alt, cw, gap, celle) {
   const c = new Rec(larg, alt);
@@ -203,8 +206,11 @@ function barreSettimana(lunedi, larg, alt, cw, gap, celle) {
   // trasparenza in base alla posizione: piena nel mese, sfuma dolcemente oltre il confine
   const alfa = x => { const d = Math.max(xm0 - x, x - xm1, 0); if (d <= 0) return PIENO; if (d >= F) return DIM; return PIENO - (PIENO - DIM) * liscio(d / F); };
   const barre = [];
-  lavoro.forEach(l => {
-    const [a, b] = intervallo(l); if (b <= t0 || a >= t1) return;
+  // ogni turno diviso per giorno: la barra occupa solo le ore in cui si è davvero al lavoro
+  const segmenti = [];
+  lavoro.forEach(l => perGiorno(l).forEach(([a, b]) => segmenti.push([l, a, b])));
+  segmenti.forEach(([l, a, b]) => {
+    if (b <= t0 || a >= t1) return;
     const x0 = xOf(a < t0 ? t0 : a), x1 = xOf(b > t1 ? t1 : b); if (x1 - x0 < 3) return;
     barre.push([x0, x1]);
     const col = l.col ? l.col.hex : "ff9f0a", r = 4;
