@@ -73,6 +73,7 @@ const EXTRA_REMOTI = [
   { tipo: "casa", s: "2026-12-07T00:00", e: "2026-12-09T00:00" },          // lun 7 e mar 8 dic: a casa
   { tipo: "casa", s: "2026-12-24T00:00", e: "2027-01-09T00:00" },          // a casa 24 dic - 8 gen (chiusura + 28-30 dic), si riprende lun 11 gen
 ];
+const STILE_CASA = "ore";
 const keyX = x => x.tipo + "|" + x.s + "|" + x.e;
 const pT = fmX.joinPath(fmX.documentsDirectory(), "ledwall-extra-tolti.json");
 let tolti = [];
@@ -116,6 +117,8 @@ if (SEGNA && /^\d{4}-\d\d-\d\d$/.test(SEGNA)) {
     }
   } else if (sc >= 3) { const x = delGiorno[sc - 3]; extra = extra.filter(y => y !== x); salvaExtra(); }
 }
+// ore di turno saltate perché a casa/malattia (servono per disegnare "A casa" al posto del turno)
+let saltati = [];
 if (typeof LAVORO !== "undefined" && LAVORO) {
   // eventi dei calendari "Malattia" / "A casa" / "Lavoro" (permessi) trattati come quelli segnati dal widget
   const tipoCal = c => /^malattia$/i.test(c) ? "malattia" : /^a casa$/i.test(c) ? "casa" : /^lavoro$/i.test(c) ? "permesso" : null;
@@ -131,6 +134,7 @@ if (typeof LAVORO !== "undefined" && LAVORO) {
   lavoro.forEach(l => {
     if (l.tipo) { nuovo.push(l); return; }
     let pezzi = perGiorno(l);
+    lavoro.filter(x => x.tipo === "casa" || x.tipo === "malattia").forEach(x => pezzi.forEach(([a, b]) => { const u = a > x.s ? a : x.s, v = b < x.e ? b : x.e; if (v - u >= 36e5) saltati.push({ s: u, e: v, tipo: x.tipo, cal: x.cal, col: x.col }); }));
     via.forEach(([ca, cb]) => { pezzi = pezzi.flatMap(([a, b]) => (cb <= a || ca >= b) ? [[a, b]] : [[a, ca], [cb, b]].filter(([u, v]) => v - u >= 15 * 6e4)); });
     pezzi.forEach(([a, b]) => nuovo.push(Object.assign({}, l, { s: a, e: b, all: false })));
   });
@@ -208,8 +212,27 @@ function barreSettimana(lunedi, larg, alt, cw, gap, celle) {
   const alfa = x => { const d = Math.max(xm0 - x, x - xm1, 0); if (d <= 0) return PIENO; if (d >= F) return DIM; return PIENO - (PIENO - DIM) * liscio(d / F); };
   const barre = [];
   // ogni turno diviso per giorno: la barra occupa solo le ore in cui si è davvero al lavoro
-  const segmenti = [];
+  let segmenti = [];
   lavoro.forEach(l => perGiorno(l).forEach(([a, b]) => segmenti.push([l, a, b])));
+  // "A casa" / "Malattia" di giorni interi: STILE_CASA = "ore" (al posto del turno), "cella" (giorno colorato), "giorni" (un blocco per giorno)
+  const intero = ([l, a, b]) => (l.tipo === "casa" || l.tipo === "malattia") && b - a >= 20 * 36e5;
+  const giorniInteri = segmenti.filter(intero); segmenti = segmenti.filter(x => !intero(x));
+  giorniInteri.forEach(([l, a, b]) => {
+    for (const d = new Date(a); d < b; d.setDate(d.getDate() + 1)) {
+      const d0 = new Date(d); d0.setHours(0, 0, 0, 0); const d1 = new Date(d0); d1.setDate(d1.getDate() + 1);
+      if (d0 < t0 || d0 >= t1) continue;
+      const i = Math.round((d0 - t0) / 864e5), fer = d0.getDay() === 0 || d0.getDay() === 6;
+      if (STILE_CASA === "cella") {
+        const p = new PathR(); p.addRoundedRect(new Rect(i * (cw + gap), 0, cw, alt), 6, 6); c.addPath(p); c.setFillColor(new Color(l.col.hex, 0.45)); c.fillPath();
+        c.testo(l.tipo === "casa" ? "CASA" : "MAL", new Rect(i * (cw + gap), Math.round(alt / 2 - 5), cw, 18), ["000000", 0.85], false);
+        continue;
+      }
+      if (fer) continue;
+      const ore = STILE_CASA === "ore" ? saltati.filter(x => x.tipo === l.tipo && x.s >= d0 && x.s < d1) : [];
+      if (ore.length) ore.forEach(x => segmenti.push([x, x.s, x.e]));
+      else segmenti.push([l, new Date(d0.getTime() + 36e5), new Date(d1.getTime() - 36e5)]);
+    }
+  });
   segmenti.forEach(([l, a, b]) => {
     if (b <= t0 || a >= t1) return;
     const x0 = xOf(a < t0 ? t0 : a), x1 = xOf(b > t1 ? t1 : b); if (x1 - x0 < 3) return;
@@ -232,7 +255,7 @@ function barreSettimana(lunedi, larg, alt, cw, gap, celle) {
     const ta = dentro ? ia : x0, tb = dentro ? ib : x1;
     // nome intero se ci sta, altrimenti l'iniziale nel quadratino (A casa → C)
     const nome = (l.cal || "Lavoro").toUpperCase(), ini = (nome.replace(/^A /, "")[0] || "");
-    if (tb - ta > 24) c.testo(nome, new Rect(ta, y, tb - ta, hb), ["ffffff", 0.4], dentro);
+    if (tb - ta > 24) c.testo(nome.replace(/^A /, ""), new Rect(ta, y, tb - ta, hb), ["000000", 0.85], false);
     else if (tb - ta >= 7) c.testo(ini, new Rect(ta, y, tb - ta, hb), ["000000", 0.85], false); // iniziale nera
   });
   // giorno di oggi: solo una cornice, interrotta solo sul lato dove la barra la attraversa davvero
