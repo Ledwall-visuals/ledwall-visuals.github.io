@@ -234,9 +234,16 @@ function barreSettimana(lunedi, larg, alt, cw, gap, celle) {
       else segmenti.push([l, new Date(d0.getTime() + 36e5), new Date(d1.getTime() - 36e5)]);
     }
   });
-  segmenti.forEach(([l, a, b]) => {
-    if (b <= t0 || a >= t1) return;
-    const x0 = xOf(a < t0 ? t0 : a), x1 = xOf(b > t1 ? t1 : b); if (x1 - x0 < 3) return;
+  // un turno che passa la mezzanotte (Notte 22-6) sta tutto nel riquadro del giorno in cui inizia, attaccato alla fine del giorno.
+  // Niente barre nei riquadri vuoti (giorni fuori dal calendario).
+  const diviso = segmenti.map(([l, a, b]) => {
+    const m = new Date(a); m.setHours(24, 0, 0, 0);
+    return b > m && b - a <= 864e5 ? [l, new Date(m - (b - a)), m] : [l, a, b];
+  });
+  const vuoto = dt => { const i = Math.floor((dt - t0) / 864e5); return celle && celle.length && !celle[i]; };
+  diviso.forEach(([l, a, b]) => {
+    if (b <= t0 || a >= t1 || vuoto(a)) return;
+    const x0 = xOf(a < t0 ? t0 : a), x1 = xOf(new Date((b > t1 ? t1 : b) - 1)); if (x1 - x0 < 3) return;
     barre.push([x0, x1]);
     const col = l.col ? l.col.hex : "ff9f0a", r = 4;
     // tratti con la stessa trasparenza uniti in una sola forma; arrotondati solo gli estremi esterni (niente righine o giunture)
@@ -255,9 +262,9 @@ function barreSettimana(lunedi, larg, alt, cw, gap, celle) {
     const ia = Math.max(x0, xm0), ib = Math.min(x1, xm1), dentro = ib - ia > 30;
     const ta = dentro ? ia : x0, tb = dentro ? ib : x1;
     // nome intero se ci sta, altrimenti l'iniziale nel quadratino (A casa → C)
-    const nome = (l.cal || "Lavoro").toUpperCase(), ini = (nome.replace(/^A /, "")[0] || "");
-    if (tb - ta > 24) c.testo(nome.replace(/^A /, ""), new Rect(ta, y, tb - ta, hb), ["000000", 0.85], false);
-    else if (tb - ta >= 7) c.testo(ini, new Rect(ta, y, tb - ta, hb), ["000000", 0.85], false); // iniziale nera
+    const nome = (l.cal || "Lavoro").toUpperCase(), ini = nome.replace(/^A /, "")[0] || "";
+    if (tb - ta > 24 && ini) c.testo(nome.replace(/^A /, ""), new Rect(ta, y, tb - ta, hb), ["000000", 0.85], false);
+    else if (ini && tb - ta >= 7) c.testo(ini, new Rect(ta, y, tb - ta, hb), ["000000", 0.85], false); // iniziale nera
   });
   // giorno di oggi: solo una cornice, interrotta solo sul lato dove la barra la attraversa davvero
   const oggi0 = new Date(); oggi0.setHours(0, 0, 0, 0); const gi = Math.round((oggi0 - t0) / 864e5);
