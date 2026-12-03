@@ -234,7 +234,7 @@ function barreSettimana(lunedi, larg, alt, cw, gap, celle) {
     // nome intero se ci sta, altrimenti l'iniziale nel quadratino (A casa → C)
     const nome = (l.cal || "Lavoro").toUpperCase(), ini = (nome.replace(/^A /, "")[0] || "");
     if (tb - ta > 24) c.testo(nome, new Rect(ta, y, tb - ta, hb), ["ffffff", 0.4], dentro);
-    else if (tb - ta >= 7) c.testo(ini, new Rect(ta, y, tb - ta, hb), ["ffffff", 0.4], dentro);
+    else if (tb - ta >= 7) c.testo(ini, new Rect(ta, y, tb - ta, hb), ["000000", 0.85], false); // iniziale nera
   });
   // giorno di oggi: solo una cornice, interrotta solo sul lato dove la barra la attraversa davvero
   const oggi0 = new Date(); oggi0.setHours(0, 0, 0, 0); const gi = Math.round((oggi0 - t0) / 864e5);
