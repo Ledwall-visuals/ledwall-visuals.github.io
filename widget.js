@@ -223,6 +223,7 @@ function barreSettimana(lunedi, larg, alt, cw, gap, celle) {
       if (d0 < t0 || d0 >= t1) continue;
       const i = Math.round((d0 - t0) / 864e5), fer = d0.getDay() === 0 || d0.getDay() === 6;
       if (STILE_CASA === "cella") {
+        if (fer) continue; // sabato e domenica niente CASA
         const p = new PathR(); p.addRoundedRect(new Rect(i * (cw + gap), 0, cw, alt), 6, 6); c.addPath(p); c.setFillColor(new Color(l.col.hex, 0.45)); c.fillPath();
         c.testo(l.tipo === "casa" ? "CASA" : "MAL", new Rect(i * (cw + gap), Math.round(alt / 2 - 5), cw, 18), ["000000", 0.85], false);
         continue;
