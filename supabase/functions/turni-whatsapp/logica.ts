@@ -150,7 +150,7 @@ export function prossimeQuattro(T: Turni, B: Blocco[], EV?: Evento[], R: Richies
 }
 
 // ---------- Lettura dei messaggi ----------
-export const norm = (t: string) => String(t || "").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[’`]/g, "'").toLowerCase();
+export const norm = (t: string) => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[’`]/g, "'").toLowerCase();
 export const ASSENZA = new RegExp([
   String.raw`\bnon\s+(ci\s+)?(sono|saro|posso|riesco|vengo|ce\s+la\s+faccio)\b(?!\s+problem)`, String.raw`\bassente\b`, String.raw`\bmanco\b`,
   String.raw`\bnu\s+(pot|sunt|sint|vin|ajung|reusesc|o\s+sa\s+(fiu|pot|vin|ajung)|voi\s+(fi|putea|veni)|am\s+cum|ma\s+pot)\b`, String.raw`\blipsesc\b`, String.raw`\babsent\b`,
