@@ -70,6 +70,7 @@ button.on{background:var(--acc);color:#1c1916;border-color:var(--acc)}
   <button id="play">▶ Play</button>
   <button id="back">−10 s</button>
   <button id="fwd">+10 s</button>
+  <button id="aud" hidden>🔇 Audio spento</button>
   <button id="v3d" class="on">In chiesa (3D)</button>
   <button id="vAll">Ledwall piatto</button>
   <button id="vMid">Zoom centro</button>
@@ -151,16 +152,20 @@ function stopAll(){ pause(); if (stream){ stream.getTracks().forEach(t => t.stop
   if (media && media.tagName === 'VIDEO'){ media.srcObject = null; media.removeAttribute('src'); }
   if (mediaURL){ URL.revokeObjectURL(mediaURL); mediaURL = ''; } media = null; $('dev').hidden = true; }
 function mark(id){ ['sCount','sMap','sCam','sScr'].forEach(b => $(b).classList.toggle('on', b === id)); }
-function controls(on){ $('bar').hidden = !on; ['play','back','fwd'].forEach(b => $(b).hidden = !on); if (!on) $('tap').hidden = true; }
+function controls(on){ $('bar').hidden = !on; ['play','back','fwd'].forEach(b => $(b).hidden = !on); $('aud').hidden = true; if (!on) $('tap').hidden = true; }
 
 function useMap(){ stopAll(); kind = 'map'; name = ''; mark('sMap'); controls(false); $('sub').textContent = 'Mappa pixel · 52 × 3 moduli'; }
 function useVideo(src, label, isFile, id){
   stopAll(); kind = 'file'; name = label; mark(id || '');
-  const el = document.createElement('video'); el.playsInline = true; el.setAttribute('playsinline', ''); el.loop = true; el.muted = true; el.preload = 'auto';
+  const el = document.createElement('video'); el.playsInline = true; el.setAttribute('playsinline', ''); el.loop = true; el.muted = !isFile; el.preload = 'auto';
   el.onloadedmetadata = () => { DUR = el.duration || 1; $('pos').max = DUR; $('td').textContent = fmt(DUR); };
   el.onerror = () => { if (media !== el) return; if (id === 'sCount'){ $('sCount').hidden = true; useMap(); } else { say('Questo video non si apre in questo browser: prova un MP4 (H.264).'); useMap(); } };
   el.src = src; media = el; controls(true); $('sub').textContent = label + (isFile ? ' · il file resta sul tuo dispositivo' : '');
-  const p = el.play(); if (p) p.then(() => { playing = true; $('play').textContent = '❚❚ Pausa'; }).catch(() => { $('tap').hidden = false; }); else playing = true; }
+  $('aud').hidden = !isFile; audLabel();
+  const ok = () => { playing = true; $('play').textContent = '❚❚ Pausa'; };
+  const p = el.play(); if (p) p.then(ok).catch(() => { if (media !== el) return; el.muted = true; audLabel(); const q = el.play(); if (q) q.then(ok).catch(() => { $('tap').hidden = false; }); }); else ok(); }
+function audLabel(){ const m = !media || media.muted; $('aud').textContent = m ? '🔇 Audio spento' : '🔊 Audio acceso'; $('aud').classList.toggle('on', !m); }
+$('aud').onclick = () => { if (!media || media.tagName !== 'VIDEO') return; media.muted = !media.muted; if (media.paused) play(); audLabel(); };
 function useImage(file){ stopAll(); kind = 'file'; name = file.name; mark(''); controls(false);
   mediaURL = URL.createObjectURL(file); const im = new Image(); im.src = mediaURL; media = im; $('sub').textContent = file.name + ' · il file resta sul tuo dispositivo'; }
 $('file').onchange = e => { const f = e.target.files[0]; if (!f) return; say('');
@@ -201,7 +206,7 @@ function play(){ if (media && media.tagName === 'VIDEO' && kind !== 'live'){ con
 function pause(){ if (media && media.tagName === 'VIDEO' && kind !== 'live') media.pause(); playing = false; $('play').textContent = '▶ Play'; }
 function seek(s){ if (media && media.tagName === 'VIDEO' && kind !== 'live') try { media.currentTime = clamp(s, 0, DUR); } catch(_){} }
 $('play').onclick = () => playing ? pause() : play();
-$('tap').onclick = play;
+$('tap').onclick = () => { if (kind === 'file' && media && media.tagName === 'VIDEO' && !$('aud').hidden) media.muted = false; play(); audLabel(); };
 $('back').onclick = () => seek(media.currentTime - 10); $('fwd').onclick = () => seek(media.currentTime + 10);
 $('pos').oninput = e => { dragging = true; seek(+e.target.value); }; $('pos').onchange = () => dragging = false;
 function setMode(m){ mode = m; ['v3d','vAll','vMid'].forEach(id => $(id).classList.toggle('on', id === {'3d':'v3d', all:'vAll', mid:'vMid'}[m]));
