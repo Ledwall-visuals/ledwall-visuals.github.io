@@ -54,6 +54,12 @@ button.on{background:var(--acc);color:#1c1916;border-color:var(--acc)}
 .src h2{font-size:15px;font-weight:600;color:var(--mute);margin:0 6px 0 0;width:100%}
 #msg{padding:0 max(2vw,10px) 10px;color:var(--acc);font-size:15px}
 #msg a{color:var(--acc)}
+.guida{max-width:820px;padding:8px max(4vw,14px) 32px;color:var(--ink);font-size:16px}
+.guida h2{font-size:20px;margin:18px 0 8px;line-height:1.25}
+.guida ol{padding-left:22px;margin:8px 0 14px}.guida li{margin:0 0 10px}
+.guida p{margin:0 0 12px;color:var(--mute)}.guida b{color:var(--ink)}.guida i{color:var(--acc);font-style:normal}
+.guida .small{font-size:14px}
+#guidaLink{color:var(--acc);font-size:15px;align-self:center}
 </style>
 </head>
 <body>
@@ -92,10 +98,25 @@ button.on{background:var(--acc);color:#1c1916;border-color:var(--acc)}
   <button id="sCam">Ingresso dal vivo (camera / OBS)</button>
   <select id="dev" aria-label="Dispositivo video" hidden></select>
   <button id="sScr">Cattura schermo o finestra</button>
+  <a id="guidaLink" href="#obs">Come collegare OBS</a>
   <select id="fit" aria-label="Come riempire il ledwall"><option value="auto" selected>Adatta: automatico</option><option value="stira">Stira su tutto il ledwall</option><option value="riempi">Riempi la forma (taglia)</option><option value="alte">Solo le due file alte</option></select>
 </div>
 <div id="msg" hidden></div>
-<p class="note">Ingresso dal vivo: in OBS avvia "Camera virtuale" (meglio con la tela di OBS in formato ledwall, es. 2496×288 o 1920×222), poi qui premi "Ingresso dal vivo" e scegli "OBS Virtual Camera" dall'elenco. Va bene anche una webcam o una scheda di acquisizione. Con "Cattura schermo o finestra" prendi direttamente una finestra (es. l'uscita di Resolume o un video a schermo intero) senza OBS. NDI non entra in un browser: per una sorgente NDI usa OBS (plugin DistroAV) e la sua camera virtuale. La cattura schermo funziona su PC (Brave, Chrome, Edge), non su iPhone. Un video fatto per il ledwall (9984×1152 o stessa forma) copre tutto lo schermo; altri formati riempiono la forma. Niente lascia il tuo dispositivo. In chiesa (3D): trascina per girarti, due dita per avvicinarti; la luce del ledwall illumina sala, sedie e soffitto.</p>
+<section class="guida" id="obs">
+<h2>Come mandare Resolume sul ledwall di questa pagina, passando da OBS</h2>
+<p>Il browser non vede Resolume direttamente: OBS fa da ponte con la sua <b>camera virtuale</b>. Funziona sul PC o sul Mac dove girano Resolume e OBS; la pagina va aperta in Brave, Chrome o Edge su quello stesso computer.</p>
+<ol>
+<li><b>Resolume Arena</b>: dal menu <i>Output</i> attiva <i>Syphon</i> (Mac) o <i>Spout</i> (Windows). Da quel momento Arena manda fuori la composizione intera (9984×1152) con il nome <i>Arena – Composition</i>. In alternativa va bene anche <i>NDI</i>, sempre dal menu Output.</li>
+<li><b>OBS → Impostazioni → Video</b>: metti la <i>Risoluzione di base</i> e la <i>Risoluzione in uscita</i> (in inglese <i>Base Canvas</i> e <i>Output Scaled</i>) entrambe a <b>1920×1080</b>, 30 FPS. Non mettere 9984×1152: Chrome e Brave vedono la camera virtuale di OBS al massimo come 1920×1080, quindi una tela più grande non arriva lo stesso.</li>
+<li><b>OBS → Sorgenti → +</b>: su Mac scegli <i>Client Syphon</i> e come server <i>Arena – Composition</i>; su Windows <i>Spout2 Capture</i> (plugin <i>OBS Spout2</i>); per NDI <i>NDI Source</i> (plugin <i>DistroAV</i>).</li>
+<li>Tasto destro sulla sorgente → <i>Trasforma → Estendi allo schermo</i> (in inglese <i>Stretch to screen</i>, scorciatoia Ctrl+S / Cmd+S). Il ledwall riempie tutta la tela 1920×1080, schiacciato: è giusto così, la pagina lo rimette nelle proporzioni vere.</li>
+<li>In OBS premi <b>Avvia camera virtuale</b> (in basso a destra, nei Controlli).</li>
+<li>In questa pagina premi <b>Ingresso dal vivo (camera / OBS)</b> e consenti la camera. La pagina sceglie da sola <i>OBS Virtual Camera</i>; se ne prende un'altra, cambiala dal menu che compare accanto. Con OBS l'adattamento "automatico" stira già l'immagine su tutto il ledwall.</li>
+</ol>
+<p><b>Se non va.</b> Elenco vuoto o "nessuna camera": la camera virtuale di OBS non è avviata. Immagine nera: in OBS la sorgente Syphon/Spout è vuota, controlla che in Arena sia attivo Syphon/Spout. Immagine schiacciata o tagliata: in OBS manca "Estendi allo schermo", oppure qui scegli "Stira su tutto il ledwall". Su Mac il browser deve avere il permesso Camera in <i>Impostazioni di Sistema → Privacy e sicurezza → Fotocamera</i>.</p>
+<p><b>Senza OBS.</b> "Cattura schermo o finestra" prende direttamente una finestra, per esempio l'anteprima di uscita di Resolume a schermo intero; con "Stira su tutto il ledwall" va sul ledwall. È più semplice ma meno pulito.</p>
+<p class="small">Altre cose: un video fatto per il ledwall (9984×1152 o stessa forma) copre tutto lo schermo; altri formati riempiono la forma. La cattura schermo funziona solo su PC, non su iPhone. Niente lascia il tuo dispositivo. In chiesa (3D): trascina per girarti, due dita per avvicinarti; la luce del ledwall illumina sala, sedie e soffitto.</p>
+</section>
 <script>
 {
 const W = 9984, H = 1152;
@@ -134,7 +155,7 @@ function drawSource(){ ctx.save(); ctx.setTransform(1,0,0,1,0,0); ctx.fillStyle 
   const mw = media.videoWidth || media.naturalWidth, mh = media.videoHeight || media.naturalHeight; if (!mw || !mh) return;
   ctx.save(); shapePath(ctx); ctx.clip();
   const f = $('fit').value, ar = mw/mh;
-  if (f === 'stira' || (f === 'auto' && Math.abs(ar - W/H)/(W/H) < 0.08)) ctx.drawImage(media, 0, 0, W, H);
+  if (f === 'stira' || (f === 'auto' && (Math.abs(ar - W/H)/(W/H) < 0.08 || (kind === 'live' && /obs|virtual|syphon|spout|ndi/i.test(name))))) ctx.drawImage(media, 0, 0, W, H);
   else { const bh = f === 'alte' ? 768 : H, k = Math.max(W/mw, bh/mh); ctx.drawImage(media, (W - mw*k)/2, (bh - mh*k)/2, mw*k, mh*k); }
   ctx.restore(); }
 
@@ -144,7 +165,7 @@ function frame(now){
     else if (mode === 'all') vctx.drawImage(cv, 0, 0, view.width, view.height); else vctx.drawImage(cv, 2208*Q, 0, 4800*Q, cv.height, 0, 0, view.width, view.height);
     const vid = media && media.tagName === 'VIDEO';
     if (vid && kind !== 'live'){ const t = media.currentTime; if (!dragging) $('pos').value = t; $('tc').textContent = fmt(t); }
-    $('now').textContent = kind === 'live' ? '● Dal vivo: ' + name : kind === 'map' ? 'Mappa pixel del ledwall' : name; }
+    $('now').textContent = kind === 'live' ? '● Dal vivo: ' + name + (media && media.videoWidth ? ` · arriva ${media.videoWidth}×${media.videoHeight}` : '') : kind === 'map' ? 'Mappa pixel del ledwall' : name; }
   frames++; if (now - fpsT > 1000){ $('fps').textContent = `${frames} fps`; frames = 0; fpsT = now; }
   requestAnimationFrame(frame); }
 
@@ -179,7 +200,7 @@ function useStream(s, label){ stopAll(); stream = s; kind = 'live'; name = label
   $('sub').textContent = 'Ingresso dal vivo · ' + label; }
 function blocked(err){
   const inFrame = window.top !== window.self || !window.isSecureContext;
-  if (err && err.name === 'NotFoundError') return say('Non trovo nessuna camera. In OBS premi "Avvia camera virtuale" e riprova.');
+  if (err && err.name === 'NotFoundError') return say('Non trovo nessuna camera. In OBS premi "Avvia camera virtuale" e riprova. <a href="#obs">Guida OBS</a>');
   if (inFrame && location.hostname !== 'ledwall-visuals.github.io')
     return say(`Qui dentro Claude il browser non lascia usare camera e schermo. Apri la stessa anteprima qui: <a href="${PAGES}" target="_blank" rel="noopener">ledwall-visuals.github.io/anteprima</a> (stessa chiesa 3D, con l'ingresso dal vivo).`);
   say('Il browser ha negato il permesso. Consentilo dall\'icona della camera nella barra degli indirizzi e riprova.'); }
