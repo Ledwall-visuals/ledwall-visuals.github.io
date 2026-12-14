@@ -29,14 +29,14 @@ export function creaChiesa(box, source, onProgress) {
   const hemi = new THREE.HemisphereLight('#fff4e2', '#3b3028', 0.12); scene.add(hemi);
 
   // ---- legno acustico a listelli: colonne + pannello scuro dietro il ledwall (nel modello non c'era, al suo posto c'era il ledwall) ----
-  let legnoMap = null, legnoPan = null;
-  const legno = (scuro) => new THREE.MeshStandardMaterial({ map: legnoMap, color: scuro ? '#6e5444' : '#b0927e', roughness: 0.8, metalness: 0, side: THREE.DoubleSide });
+  let legnoMap = null, legnoPan = null; const EM = v => 1.2 + v * 0.5;   // tarato sullo screenshot di Beniamin: stessa luminosità della parete laterale
+  const legno = (scuro) => new THREE.MeshStandardMaterial({ map: legnoMap, color: scuro ? '#8f7666' : '#b0927e', roughness: 0.8, metalness: 0, side: THREE.DoubleSide });
   function pannelloLegno() {
     const w = 23.0, y0 = 0.71, y1 = 4.5, h = y1 - y0;   // dal pavimento del palco al bordo alto del ledwall, larghezza del MAIN
     const map = legnoMap.clone(); map.wrapS = map.wrapT = THREE.RepeatWrapping; map.repeat.set(w * 1.17, h * 0.167); map.needsUpdate = true;
     const m = legno(true); m.map = map; m.side = THREE.FrontSide;
     // il pannello sta dietro le luci dello schermo, che illuminano solo verso la sala: un filo di luce propria per vederlo anche a luci spente
-    m.emissive.set('#9a7660'); m.emissiveMap = map; m.emissiveIntensity = 0.3 + hemi.intensity * 0.3; legnoPan = m;
+    m.emissive.set('#8f7666'); m.emissiveMap = map; m.emissiveIntensity = EM(hemi.intensity); legnoPan = m;
     const p = new THREE.Mesh(new THREE.PlaneGeometry(w, h), m); p.position.set(14.15 + w / 2, y0 + h / 2, -27.78); scene.add(p);
   }
 
@@ -148,7 +148,7 @@ export function creaChiesa(box, source, onProgress) {
   return {
     vai,
     sorgente(c) { source = c; tex.image = c; tex.dispose(); tex.needsUpdate = true; },
-    luciSala(v) { hemi.intensity = v; if (legnoPan) legnoPan.emissiveIntensity = 0.3 + v * 0.3; },
+    luciSala(v) { hemi.intensity = v; if (legnoPan) legnoPan.emissiveIntensity = EM(v); },
     potenzaLed(v) { potenza = v; ledMat.color.setScalar(0.4 + 0.5 * v); },
     bagliore(on) { usaBloom = on; },
     qualita(alta) { renderer.setPixelRatio(alta ? Math.min(1.5, devicePixelRatio || 1) : 0.75); size(); zone.forEach((z, i) => { z.L.visible = alta || i === 1 || i === 2; }); },
