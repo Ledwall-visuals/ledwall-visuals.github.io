@@ -21,12 +21,24 @@ export function creaChiesa(box, source, onProgress) {
   RectAreaLightUniformsLib.init();
 
   const scene = new THREE.Scene(); scene.background = new THREE.Color('#000');
-  const camera = new THREE.PerspectiveCamera(50, 16/9, 0.05, 200);
+  const camera = new THREE.PerspectiveCamera(50, 16/9, 0.1, 200);
   const controls = new OrbitControls(camera, renderer.domElement);
   controls.enableDamping = true; controls.minDistance = 0.3; controls.maxDistance = 40;
 
   // luci della sala (regolabili: durante il culto quasi spente)
   const hemi = new THREE.HemisphereLight('#fff4e2', '#3b3028', 0.12); scene.add(hemi);
+
+  // ---- legno acustico a listelli: colonne + pannello scuro dietro il ledwall (nel modello non c'era, al suo posto c'era il ledwall) ----
+  let legnoMap = null, legnoPan = null;
+  const legno = (scuro) => new THREE.MeshStandardMaterial({ map: legnoMap, color: scuro ? '#6e5444' : '#b0927e', roughness: 0.8, metalness: 0, side: THREE.DoubleSide });
+  function pannelloLegno() {
+    const w = 23.0, y0 = 0.71, y1 = 4.5, h = y1 - y0;   // dal pavimento del palco al bordo alto del ledwall, larghezza del MAIN
+    const map = legnoMap.clone(); map.wrapS = map.wrapT = THREE.RepeatWrapping; map.repeat.set(w * 1.17, h * 0.167); map.needsUpdate = true;
+    const m = legno(true); m.map = map; m.side = THREE.FrontSide;
+    // il pannello sta dietro le luci dello schermo, che illuminano solo verso la sala: un filo di luce propria per vederlo anche a luci spente
+    m.emissive.set('#9a7660'); m.emissiveMap = map; m.emissiveIntensity = 0.3 + hemi.intensity * 0.3; legnoPan = m;
+    const p = new THREE.Mesh(new THREE.PlaneGeometry(w, h), m); p.position.set(14.15 + w / 2, y0 + h / 2, -27.78); scene.add(p);
+  }
 
   // ---- modello della sala ----
   const loader = new GLTFLoader(); loader.setMeshoptDecoder(MeshoptDecoder);
@@ -44,17 +56,21 @@ export function creaChiesa(box, source, onProgress) {
         bb.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld);
         if (zonaLed.some(z => z.containsBox(bb))) { o.visible = false; return; }
       }
+      if (ms.some(m => /Deck/.test(m.name))) {   // listelli di legno acustico (colonne e pareti del palco)
+        const m0 = ms.find(m => /Deck/.test(m.name)); if (m0.map && !legnoMap) legnoMap = m0.map;
+        if (!o.isInstancedMesh && bb.max.x - bb.min.x < 1.5 && bb.max.z - bb.min.z < 1.5) { o.material = legno(); return; }   // colonne
+      }
       ms.forEach(m => { m.metalness = 0; m.roughness = Math.max(0.55, m.roughness ?? 1); if (m.emissive) m.emissive.set(0); if (!o.geometry.attributes.normal) m.flatShading = true; });
     });
-    scene.add(g.scene); onProgress && onProgress(1);
+    scene.add(g.scene); if (legnoMap) pannelloLegno(); onProgress && onProgress(1);
   }, ev => { if (ev.total && onProgress) onProgress(ev.loaded / ev.total); },
   err => { console.error(err); onProgress && onProgress(-1); });
 
   // ---- ledwall: tre superfici che prendono la loro parte del canvas 9984x1152 ----
   const tex = new THREE.CanvasTexture(source); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
-  tex.minFilter = THREE.LinearFilter; tex.generateMipmaps = false;
+  tex.minFilter = THREE.LinearMipmapLinearFilter; tex.generateMipmaps = true;   // con le mipmap niente righe/moiré da lontano
   const ledMat = new THREE.MeshBasicMaterial({ map: tex, toneMapped: false });
-  ledMat.color.setScalar(1.0);   // i LED sono più luminosi di tutto il resto: un po' sopra 1 per il bagliore
+  ledMat.color.setScalar(0.9);   // i LED sono più luminosi di tutto il resto: un po' sopra 1 per il bagliore
   const cab = new THREE.MeshStandardMaterial({ color: '#050505', roughness: 0.6 });
   function pannello(o, dx, wM, hM, px0, py0, pxW, pxH) {
     const nrm = new THREE.Vector3(0, 1, 0).cross(dx).negate();
@@ -63,7 +79,7 @@ export function creaChiesa(box, source, onProgress) {
     const m = new THREE.Mesh(geo, ledMat);
     const grp = new THREE.Group(); grp.position.copy(o);
     grp.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(dx, new THREE.Vector3(0, 1, 0), nrm));
-    m.position.set(wM / 2, -hM / 2, 0.012); grp.add(m);
+    m.position.set(wM / 2, -hM / 2, 0.04); grp.add(m);   // ben staccato dal cabinet: niente z-fighting
     const back = new THREE.Mesh(new THREE.BoxGeometry(wM + 0.02, hM + 0.02, 0.08), cab); back.position.set(wM / 2, -hM / 2, -0.03); grp.add(back);
     scene.add(grp); return { grp, nrm };
   }
@@ -111,7 +127,7 @@ export function creaChiesa(box, source, onProgress) {
   // ---- bagliore ----
   const composer = new EffectComposer(renderer);
   composer.addPass(new RenderPass(scene, camera));
-  const bloom = new UnrealBloomPass(new THREE.Vector2(512, 256), 0.35, 0.45, 0.96); composer.addPass(bloom);
+  const bloom = new UnrealBloomPass(new THREE.Vector2(512, 256), 0.25, 0.4, 0.98); composer.addPass(bloom);
   composer.addPass(new OutputPass());
   let usaBloom = true;
 
@@ -132,8 +148,8 @@ export function creaChiesa(box, source, onProgress) {
   return {
     vai,
     sorgente(c) { source = c; tex.image = c; tex.dispose(); tex.needsUpdate = true; },
-    luciSala(v) { hemi.intensity = v; },
-    potenzaLed(v) { potenza = v; ledMat.color.setScalar(0.5 + 0.5 * v); },
+    luciSala(v) { hemi.intensity = v; if (legnoPan) legnoPan.emissiveIntensity = 0.3 + v * 0.3; },
+    potenzaLed(v) { potenza = v; ledMat.color.setScalar(0.4 + 0.5 * v); },
     bagliore(on) { usaBloom = on; },
     qualita(alta) { renderer.setPixelRatio(alta ? Math.min(1.5, devicePixelRatio || 1) : 0.75); size(); zone.forEach((z, i) => { z.L.visible = alta || i === 1 || i === 2; }); },
     frame() { tex.needsUpdate = true; aggiornaLuci(); controls.update(); if (usaBloom) composer.render(); else renderer.render(scene, camera); },
