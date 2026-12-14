@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Anteprima dal vivo</title>
+<meta name="claude:search" content="Anteprima del ledwall della chiesa dentro un modello 3D della sala, con la luce dello schermo che illumina la stanza. Si guarda un countdown, si carica un video o un'immagine, oppure si manda sul ledwall un ingresso dal vivo come una camera virtuale di OBS o la cattura di una finestra. Simile al monitor di anteprima di una regia video.">
+<style>
+/* VOICE: regia di sera, calma, pochi comandi grandi
+   IDEA: il monitor di anteprima della regia: il ledwall vero acceso, il resto spento
+   PICTURE: il ledwall disegnato dal vivo, forma vera, a tutta larghezza
+   COLOUR and TYPE: nero regia, tela beige del visual come accento, Amatic SC per il titolo
+   LAYOUT: titolo piccolo, schermo, barra del tempo, comandi in una riga che va a capo */
+:root{color-scheme:dark;--bg:#0c0b0a;--panel:#171513;--ink:#f1ece2;--mute:#a59e92;--acc:#eae1c8;--line:#2a2724}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 -apple-system,system-ui,"Segoe UI",sans-serif;overflow-x:clip}
+header{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;padding:18px max(4vw,14px) 8px}
+h1{font:700 44px/1.05 "Amatic SC",sans-serif;margin:0;letter-spacing:.5px}
+header p{margin:0;color:var(--mute);font-size:15px}
+.stage{position:relative;background:#000;margin:8px max(2vw,8px);border-radius:10px;overflow:hidden}
+#view{display:block;width:100%;height:auto;touch-action:manipulation}
+#c3d{position:relative;width:100%;aspect-ratio:16/9;max-height:78vh}
+#c3d[hidden],#view[hidden],.r3d[hidden]{display:none}
+#c3dload{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--mute);font-size:15px;pointer-events:none;text-align:center;padding:20px}
+.r3d{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:0 max(2vw,10px) 10px}
+.r3d label{display:flex;align-items:center;gap:8px;color:var(--mute);font-size:15px;min-height:44px}
+.r3d input[type=range]{width:130px;accent-color:var(--acc)}
+#tap{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.55);border:0;color:var(--ink);font:600 18px/1.3 inherit;cursor:pointer;gap:12px}
+#tap span{background:var(--acc);color:#1c1916;border-radius:999px;padding:12px 22px}
+#tap[hidden]{display:none}
+.bar{display:flex;align-items:center;gap:12px;padding:6px max(2vw,10px)}
+#pos{flex:1;accent-color:var(--acc);height:44px}
+.t{font-variant-numeric:tabular-nums;color:var(--mute);font-size:14px;white-space:nowrap}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;padding:4px max(2vw,10px) 10px}
+button,select{font:inherit;font-size:16px;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:10px;min-height:44px;padding:0 14px;cursor:pointer}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+button.on{background:var(--acc);color:#1c1916;border-color:var(--acc)}
+#play{min-width:96px;font-weight:600}
+.now{padding:2px max(2vw,10px) 6px;color:var(--mute);font-size:15px}
+.now b{color:var(--ink);font-weight:600}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:4px max(2vw,10px) 14px}
+.chips button{flex:none;font-size:15px}
+.up{display:inline-flex;align-items:center;font-size:16px;color:#1c1916;background:var(--acc);border-radius:10px;min-height:44px;padding:0 14px;cursor:pointer;font-weight:600}
+.up:focus-within{outline:2px solid var(--acc);outline-offset:2px}
+[hidden]{display:none!important}
+.note{color:var(--mute);font-size:14px;padding:0 max(4vw,14px) 28px;max-width:760px}
+#load{position:absolute;left:12px;bottom:10px;color:var(--mute);font-size:13px}
+@media(max-width:600px){h1{font-size:36px}}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+<link href="https://fonts.googleapis.com/css2?family=Amatic+SC:wght@700&display=swap" rel="stylesheet">
+<style>
+.src{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:4px max(2vw,10px) 10px;border-top:1px solid var(--line);margin-top:4px;padding-top:12px}
+.src h2{font-size:15px;font-weight:600;color:var(--mute);margin:0 6px 0 0;width:100%}
+#msg{padding:0 max(2vw,10px) 10px;color:var(--acc);font-size:15px}
+#msg a{color:var(--acc)}
+</style>
+</head>
+<body>
+<header><h1>Anteprima dal vivo</h1><p id="sub">Countdown · 10 minuti</p></header>
+<div class="stage">
+  <div id="c3d"><div id="c3dload">Carico il modello della chiesa…</div></div>
+  <canvas id="view" width="1600" height="185" hidden></canvas>
+  <button id="tap" hidden><span>▶ Tocca per partire</span></button>
+  <div id="load"></div>
+</div>
+<div class="bar" id="bar"><span class="t" id="tc">0:00</span><input id="pos" type="range" min="0" max="600" step="0.05" value="0" aria-label="Posizione"><span class="t" id="td">0:00</span></div>
+<div class="now" id="now">Pronto.</div>
+<div class="ctl">
+  <button id="play">▶ Play</button>
+  <button id="back">−10 s</button>
+  <button id="fwd">+10 s</button>
+  <button id="v3d" class="on">In chiesa (3D)</button>
+  <button id="vAll">Ledwall piatto</button>
+  <button id="vMid">Zoom centro</button>
+  <select id="q" aria-label="Qualità"><option value="0.125">Leggera</option><option value="0.25" selected>Normale</option><option value="0.5">Alta (PC)</option></select>
+  <button id="fs">Schermo intero</button>
+  <span class="t" id="fps"></span>
+</div>
+<div class="r3d" id="r3d">
+  <button data-vista="regia">Dalla regia</button><button data-vista="sala" class="on">Metà sala</button><button data-vista="prima">Prima fila</button><button data-vista="lato">Di lato</button><button data-vista="band">Verso la band</button>
+  <label>Luci sala <input id="luci" type="range" min="0" max="1.6" step="0.02" value="0.12"></label>
+  <label>Ledwall <input id="pot" type="range" min="0.2" max="1.6" step="0.02" value="1"></label>
+  <button id="bloom" class="on">Bagliore</button>
+</div>
+<div class="src">
+  <h2>Cosa va sul ledwall</h2>
+  <button id="sCount">Countdown</button>
+  <button id="sMap">Mappa pixel</button>
+  <label class="up">Carica video o immagine<input id="file" type="file" accept="video/*,image/*" hidden></label>
+  <button id="sCam">Ingresso dal vivo (camera / OBS)</button>
+  <select id="dev" aria-label="Dispositivo video" hidden></select>
+  <button id="sScr">Cattura schermo o finestra</button>
+  <select id="fit" aria-label="Come riempire il ledwall"><option value="auto" selected>Adatta: automatico</option><option value="stira">Stira su tutto il ledwall</option><option value="riempi">Riempi la forma (taglia)</option><option value="alte">Solo le due file alte</option></select>
+</div>
+<div id="msg" hidden></div>
+<p class="note">Ingresso dal vivo: in OBS avvia "Camera virtuale" (meglio con la tela di OBS in formato ledwall, es. 2496×288 o 1920×222), poi qui premi "Ingresso dal vivo" e scegli "OBS Virtual Camera" dall'elenco. Va bene anche una webcam o una scheda di acquisizione. Con "Cattura schermo o finestra" prendi direttamente una finestra (es. l'uscita di Resolume o un video a schermo intero) senza OBS. NDI non entra in un browser: per una sorgente NDI usa OBS (plugin DistroAV) e la sua camera virtuale. La cattura schermo funziona su PC (Brave, Chrome, Edge), non su iPhone. Un video fatto per il ledwall (9984×1152 o stessa forma) copre tutto lo schermo; altri formati riempiono la forma. Niente lascia il tuo dispositivo. In chiesa (3D): trascina per girarti, due dita per avvicinarti; la luce del ledwall illumina sala, sedie e soffitto.</p>
+<script>
+{
+const W = 9984, H = 1152;
+const SHAPE = [[0,0],[9984,0],[9984,768],[5952,768],[5952,1152],[3264,1152],[3264,768],[0,768]];
+const PAGES = 'https://ledwall-visuals.github.io/anteprima/';
+const COUNT = 'countdown.mp4';
+const $ = id => document.getElementById(id);
+const view = $('view'), vctx = view.getContext('2d');
+let Q = 0.25, mode = '3d', chiesa = null, chiesaP = null, cv, ctx, mapC, ready = false;
+let media = null, mediaURL = '', stream = null, kind = 'map', name = '', DUR = 1, playing = false, dragging = false, frames = 0, fpsT = performance.now();
+const fmt = s => isFinite(s) ? `${Math.floor(s/60)}:${String(Math.floor(s%60)).padStart(2,'0')}` : '';
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+function mk(){ const c = document.createElement('canvas'); c.width = Math.round(W*Q); c.height = Math.round(H*Q); const x = c.getContext('2d'); x.setTransform(Q,0,0,Q,0,0); return [c, x]; }
+function shapePath(c){ c.beginPath(); SHAPE.forEach(([x,y],i) => i ? c.lineTo(x,y) : c.moveTo(x,y)); c.closePath(); }
+function say(html){ $('msg').hidden = !html; $('msg').innerHTML = html || ''; }
+
+// mappa pixel: 192x384 a modulo, BAND = prime 6 colonne, MAIN il resto, centro della parte a 3 file
+function makeMap(){ const [c, x] = mk();
+  x.save(); shapePath(x); x.clip();
+  for (let col = 0; col < 52; col++) for (let row = 0; row < 3; row++){
+    const X = col*192, Y = row*384; if (row === 2 && (X < 3264 || X >= 5952)) continue;
+    const band = col < 6; x.fillStyle = `hsl(${band ? 30 : 200 + (col*7)%60},${band ? 70 : 55}%,${(col+row)%2 ? 26 : 34}%)`; x.fillRect(X, Y, 192, 384);
+    x.strokeStyle = 'rgba(255,255,255,.35)'; x.lineWidth = 4; x.strokeRect(X+2, Y+2, 188, 380); }
+  x.strokeStyle = '#ff3b3b'; x.lineWidth = 10; x.beginPath(); x.moveTo(4608, 0); x.lineTo(4608, H); x.moveTo(0, 576); x.lineTo(W, 576); x.stroke();
+  x.fillStyle = '#fff'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = '700 200px system-ui,sans-serif';
+  x.fillText('BAND', 576, 384); x.fillText('MAIN', 7300, 384); x.font = '700 120px system-ui,sans-serif'; x.fillText('9984 × 1152', 4608, 960);
+  x.restore(); return c; }
+
+function setup(){ [cv, ctx] = mk(); mapC = makeMap(); }
+function sizeView(){ const r = view.getBoundingClientRect(), dpr = Math.min(2, devicePixelRatio || 1);
+  const aspect = mode === 'all' ? W/H : 4800/1152; view.style.aspectRatio = aspect; const w = Math.round(r.width*dpr); view.width = w; view.height = Math.round(w/aspect); }
+
+function drawSource(){ ctx.save(); ctx.setTransform(1,0,0,1,0,0); ctx.fillStyle = '#000'; ctx.fillRect(0,0,cv.width,cv.height); ctx.restore();
+  if (kind === 'map' || !media){ ctx.drawImage(mapC, 0, 0, W, H); return; }
+  if (media.tagName === 'VIDEO' && media.readyState < 2) return;
+  const mw = media.videoWidth || media.naturalWidth, mh = media.videoHeight || media.naturalHeight; if (!mw || !mh) return;
+  ctx.save(); shapePath(ctx); ctx.clip();
+  const f = $('fit').value, ar = mw/mh;
+  if (f === 'stira' || (f === 'auto' && Math.abs(ar - W/H)/(W/H) < 0.08)) ctx.drawImage(media, 0, 0, W, H);
+  else { const bh = f === 'alte' ? 768 : H, k = Math.max(W/mw, bh/mh); ctx.drawImage(media, (W - mw*k)/2, (bh - mh*k)/2, mw*k, mh*k); }
+  ctx.restore(); }
+
+function frame(now){
+  if (ready){ drawSource();
+    if (mode === '3d') { chiesa && chiesa.frame(); }
+    else if (mode === 'all') vctx.drawImage(cv, 0, 0, view.width, view.height); else vctx.drawImage(cv, 2208*Q, 0, 4800*Q, cv.height, 0, 0, view.width, view.height);
+    const vid = media && media.tagName === 'VIDEO';
+    if (vid && kind !== 'live'){ const t = media.currentTime; if (!dragging) $('pos').value = t; $('tc').textContent = fmt(t); }
+    $('now').textContent = kind === 'live' ? '● Dal vivo: ' + name : kind === 'map' ? 'Mappa pixel del ledwall' : name; }
+  frames++; if (now - fpsT > 1000){ $('fps').textContent = `${frames} fps`; frames = 0; fpsT = now; }
+  requestAnimationFrame(frame); }
+
+function stopAll(){ pause(); if (stream){ stream.getTracks().forEach(t => t.stop()); stream = null; }
+  if (media && media.tagName === 'VIDEO'){ media.srcObject = null; media.removeAttribute('src'); }
+  if (mediaURL){ URL.revokeObjectURL(mediaURL); mediaURL = ''; } media = null; $('dev').hidden = true; }
+function mark(id){ ['sCount','sMap','sCam','sScr'].forEach(b => $(b).classList.toggle('on', b === id)); }
+function controls(on){ $('bar').hidden = !on; ['play','back','fwd'].forEach(b => $(b).hidden = !on); if (!on) $('tap').hidden = true; }
+
+function useMap(){ stopAll(); kind = 'map'; name = ''; mark('sMap'); controls(false); $('sub').textContent = 'Mappa pixel · 52 × 3 moduli'; }
+function useVideo(src, label, isFile, id){
+  stopAll(); kind = 'file'; name = label; mark(id || '');
+  const el = document.createElement('video'); el.playsInline = true; el.setAttribute('playsinline', ''); el.loop = true; el.muted = true; el.preload = 'auto';
+  el.onloadedmetadata = () => { DUR = el.duration || 1; $('pos').max = DUR; $('td').textContent = fmt(DUR); };
+  el.onerror = () => { if (media !== el) return; if (id === 'sCount'){ $('sCount').hidden = true; useMap(); } else { say('Questo video non si apre in questo browser: prova un MP4 (H.264).'); useMap(); } };
+  el.src = src; media = el; controls(true); $('sub').textContent = label + (isFile ? ' · il file resta sul tuo dispositivo' : '');
+  const p = el.play(); if (p) p.then(() => { playing = true; $('play').textContent = '❚❚ Pausa'; }).catch(() => { $('tap').hidden = false; }); else playing = true; }
+function useImage(file){ stopAll(); kind = 'file'; name = file.name; mark(''); controls(false);
+  mediaURL = URL.createObjectURL(file); const im = new Image(); im.src = mediaURL; media = im; $('sub').textContent = file.name + ' · il file resta sul tuo dispositivo'; }
+$('file').onchange = e => { const f = e.target.files[0]; if (!f) return; say('');
+  if (f.type.startsWith('video') || /\.(mp4|mov|m4v|webm)$/i.test(f.name)){ const u = URL.createObjectURL(f); useVideo(u, f.name, true); mediaURL = u; }
+  else useImage(f); e.target.value = ''; };
+
+function useStream(s, label){ stopAll(); stream = s; kind = 'live'; name = label; controls(false);
+  const el = document.createElement('video'); el.playsInline = true; el.setAttribute('playsinline', ''); el.muted = true; el.autoplay = true; el.srcObject = s; media = el;
+  const p = el.play(); if (p) p.catch(() => {});
+  s.getVideoTracks()[0]?.addEventListener('ended', () => { if (stream === s){ say('L\'ingresso dal vivo si è fermato.'); useMap(); } });
+  $('sub').textContent = 'Ingresso dal vivo · ' + label; }
+function blocked(err){
+  const inFrame = window.top !== window.self || !window.isSecureContext;
+  if (err && err.name === 'NotFoundError') return say('Non trovo nessuna camera. In OBS premi "Avvia camera virtuale" e riprova.');
+  if (inFrame && location.hostname !== 'ledwall-visuals.github.io')
+    return say(`Qui dentro Claude il browser non lascia usare camera e schermo. Apri la stessa anteprima qui: <a href="${PAGES}" target="_blank" rel="noopener">ledwall-visuals.github.io/anteprima</a> (stessa chiesa 3D, con l'ingresso dal vivo).`);
+  say('Il browser ha negato il permesso. Consentilo dall\'icona della camera nella barra degli indirizzi e riprova.'); }
+async function cam(deviceId){
+  say(''); if (!navigator.mediaDevices?.getUserMedia) return blocked();
+  try {
+    const s = await navigator.mediaDevices.getUserMedia({ audio: false, video: deviceId ? { deviceId: { exact: deviceId }, width: { ideal: 3840 }, height: { ideal: 2160 } } : { width: { ideal: 1920 }, height: { ideal: 1080 } } });
+    const tr = s.getVideoTracks()[0]; useStream(s, tr.label || 'camera'); mark('sCam');
+    const devs = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput');
+    const sel = $('dev'); sel.innerHTML = ''; devs.forEach((d, i) => { const o = document.createElement('option'); o.value = d.deviceId; o.textContent = d.label || `Camera ${i+1}`; sel.append(o); });
+    sel.value = tr.getSettings().deviceId || ''; sel.hidden = devs.length < 2 && !/obs|virtual/i.test(tr.label);
+    if (!deviceId){ const obs = devs.find(d => /obs|virtual/i.test(d.label)); if (obs && obs.deviceId !== sel.value) return cam(obs.deviceId); }
+  } catch (err){ blocked(err); } }
+$('sCam').onclick = () => cam(localStorage.getItem?.('lw-dev') || '');
+$('dev').onchange = e => { try { localStorage.setItem('lw-dev', e.target.value); } catch(_){} cam(e.target.value); };
+if (!navigator.mediaDevices?.getDisplayMedia) $('sScr').hidden = true;
+$('sScr').onclick = async () => { say('');
+  try { const s = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: 30 }, audio: false }); useStream(s, s.getVideoTracks()[0].label || 'schermo'); mark('sScr'); }
+  catch (err){ if (err.name !== 'AbortError' && !(err.name === 'NotAllowedError' && window.top === window.self)) blocked(err); } };
+$('sMap').onclick = () => { say(''); useMap(); };
+$('sCount').onclick = () => { say(''); useVideo(COUNT, 'Countdown · 10 minuti', false, 'sCount'); };
+
+function play(){ if (media && media.tagName === 'VIDEO' && kind !== 'live'){ const p = media.play(); if (p) p.catch(() => {}); playing = true; $('play').textContent = '❚❚ Pausa'; $('tap').hidden = true; } }
+function pause(){ if (media && media.tagName === 'VIDEO' && kind !== 'live') media.pause(); playing = false; $('play').textContent = '▶ Play'; }
+function seek(s){ if (media && media.tagName === 'VIDEO' && kind !== 'live') try { media.currentTime = clamp(s, 0, DUR); } catch(_){} }
+$('play').onclick = () => playing ? pause() : play();
+$('tap').onclick = play;
+$('back').onclick = () => seek(media.currentTime - 10); $('fwd').onclick = () => seek(media.currentTime + 10);
+$('pos').oninput = e => { dragging = true; seek(+e.target.value); }; $('pos').onchange = () => dragging = false;
+function setMode(m){ mode = m; ['v3d','vAll','vMid'].forEach(id => $(id).classList.toggle('on', id === {'3d':'v3d', all:'vAll', mid:'vMid'}[m]));
+  $('c3d').hidden = m !== '3d'; $('view').hidden = m === '3d'; $('r3d').hidden = m !== '3d'; if (m === '3d') apri3d(); else sizeView(); }
+$('v3d').onclick = () => setMode('3d'); $('vAll').onclick = () => setMode('all'); $('vMid').onclick = () => setMode('mid');
+function apri3d(){ if (chiesaP || !ready) return; chiesaP = import('./chiesa.js').then(m => {
+    chiesa = m.creaChiesa($('c3d'), cv, p => { const L = $('c3dload'); if (!L) return; if (p < 0) { L.textContent = 'Non riesco a caricare il modello della chiesa.'; setMode('all'); } else if (p >= 1) L.remove(); else L.textContent = `Carico il modello della chiesa… ${Math.round(p*100)}%`; });
+    if (innerWidth < 700) { chiesa.qualita(false); }
+  }).catch(() => { const L = $('c3dload'); if (L) L.textContent = 'La vista 3D non parte su questo dispositivo.'; setMode('all'); }); }
+document.querySelectorAll('[data-vista]').forEach(b => b.onclick = () => { chiesa && chiesa.vai(b.dataset.vista); document.querySelectorAll('[data-vista]').forEach(x => x.classList.toggle('on', x === b)); });
+$('luci').oninput = e => chiesa && chiesa.luciSala(+e.target.value);
+$('pot').oninput = e => chiesa && chiesa.potenzaLed(+e.target.value);
+$('bloom').onclick = () => { const on = !$('bloom').classList.contains('on'); $('bloom').classList.toggle('on', on); chiesa && chiesa.bagliore(on); };
+$('q').onchange = e => { Q = +e.target.value; try { localStorage.setItem('lw-q', Q); } catch(_){} if (ready) { setup(); chiesa && chiesa.sorgente(cv); } };
+const stage = document.querySelector('.stage');
+if (!(stage.requestFullscreen || stage.webkitRequestFullscreen)) $('fs').hidden = true;
+$('fs').onclick = () => { const f = stage.requestFullscreen || stage.webkitRequestFullscreen; try { const r = f.call(stage); if (r && r.catch) r.catch(() => {}); } catch(_){} };
+document.addEventListener('keydown', e => { if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return; if (e.code === 'Space'){ e.preventDefault(); playing ? pause() : play(); } if (e.key === 'ArrowLeft') seek(media?.currentTime - 10); if (e.key === 'ArrowRight') seek(media?.currentTime + 10); });
+new ResizeObserver(sizeView).observe(stage);
+try { const sq = +localStorage.getItem('lw-q'); if (sq) { Q = sq; $('q').value = String(sq); } } catch(_){}
+if (innerWidth < 700 && !localStorage.getItem?.('lw-q')) { Q = 0.125; $('q').value = '0.125'; }
+setup(); ready = true; setMode(mode);
+if (location.hostname === 'ledwall-visuals.github.io'){ $('sCount').hidden = true; useMap(); }
+else useVideo(COUNT, 'Countdown · 10 minuti', false, 'sCount');
+requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>
