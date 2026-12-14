@@ -425,6 +425,13 @@ export function nuovaAssenza(c: Contesto, chi: string, grezzo: string, msgId?: s
   const pk = rnd("ass");
   const r: Richiesta = { ds: f.ds, slots: f.slots, assente: chi, candidato: "", provati: [], creata: Date.now() };
   c.R.push(r);
+  // nel gestionale il turno risulta subito scoperto; il nome arriva quando qualcuno conferma
+  const T = c.T; T.override = T.override || {}; T.assenze = T.assenze || {};
+  if (f.slots.length === 2) {
+    T.assenze[f.ds] = [...new Set([...(T.assenze[f.ds] || []), chi])];
+    T.override[f.ds] = ""; delete T.override[`${f.ds}:0`]; delete T.override[`${f.ds}:1`];
+  } else T.override[`${f.ds}:${f.slots[0]}`] = "";
+  c.cambiato = true;
   chiediAlProssimo(c, r, pk([`Ricevuto ${first(chi)} 👍`, `Ok ${first(chi)}, ricevuto.`, `Va bene ${first(chi)} 👍`, `Ok ${first(chi)} 👍`], 1), msgId);
   return f;
 }
