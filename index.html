@@ -84,6 +84,13 @@ label{display:block;font-size:12px;color:var(--mut);margin-bottom:3px}
 .dav{position:relative;display:inline-flex;width:24px;height:24px;border-radius:12px;color:#fff;font-size:10px;font-weight:700;align-items:center;justify-content:center;margin:2px 2px 0 0}
 .dav i{position:absolute;right:-5px;bottom:-4px;font-style:normal;font-size:9px}
 .dav.me{box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--ok)}
+.xr{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:50%;background:var(--bad);color:#fff;font-weight:900;font-size:17px;line-height:1;box-shadow:0 0 0 3px #e5484d55;animation:xpulse 1.4s ease-in-out infinite;position:relative}
+.xr i{position:absolute;right:-6px;bottom:-6px;font-style:normal;font-size:11px}
+.xr.big{width:64px;height:64px;font-size:40px;flex:none}
+@keyframes xpulse{0%,100%{box-shadow:0 0 0 3px #e5484d55}50%{box-shadow:0 0 0 8px #e5484d22}}
+.urgente{border:2px solid var(--bad)!important;background:linear-gradient(135deg,#e5484d26,transparent 70%),var(--panel)!important}
+.urgente .ut{font-size:20px;font-weight:800;color:var(--bad);letter-spacing:.3px}
+td.scop{background:#e5484d1f}
 .dav.blk{opacity:.6;box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--bad)}.dav.blk::after{content:'🚫';position:absolute;left:-7px;top:-8px;font-size:12px;opacity:1}
 .calcell{background:var(--panel2);border-radius:6px;min-height:64px;padding:4px;font-size:12px}
 .calcell.today{outline:2px solid var(--acc)}
@@ -817,12 +824,15 @@ function turno(ds,slot){const T=turni();if(slot!==undefined){const os=T.override
   return bloccato(T.jolly,ds)?'':(T.jolly||'')}
 // persona della rotazione senza sostituzioni (per sapere chi è stato sostituito)
 function turnoBase(ds){const T=turni(),P=T.persone.filter(Boolean);if(!P.length||!T.start||ds<T.start)return '';const w=Math.round((new Date(ds+'T12:00')-new Date(T.start+'T12:00'))/(7*864e5));return w<0?'':P[w%P.length]}
+// fasce della domenica rimaste senza nessuno (es. qualcuno ha detto che non c'è e il sostituto non ha ancora confermato)
+function scoperti(ds){const T=turni();if(!T.start||ds<T.start||!T.persone.filter(Boolean).length)return [];return [0,1].filter(sl=>turno(ds,sl)==='')}
+function xr(sl,big){return `<span class="xr${big?' big':''}" title="Turno scoperto${sl===0?' (mattina)':sl===1?' (sera)':''}">✖${sl===0?'<i>☀️</i>':sl===1?'<i>🌙</i>':''}</span>`}
 function first(n){return String(n||'').trim().split(/\s+/)[0]}
 function isMe(n){return USER&&n&&first(n).toLowerCase()===first(myName()).toLowerCase()}
 function sundays(k){const out=[];const d=new Date(nextSunday()+'T12:00');for(let i=0;i<k;i++){out.push(d.toISOString().slice(0,10));d.setDate(d.getDate()+7)}return out}
 function vTurni(){
   const T=turni(), opts=[...T.persone,T.jolly].filter(Boolean);
-  const sel=(ds,sl)=>{const cur=turno(ds,sl), ov=T.override[ds+':'+sl]!==undefined;
+  const sel=(ds,sl)=>{const cur=turno(ds,sl), ov=T.override[ds+':'+sl]!==undefined||T.override[ds]!==undefined;
     return `<select data-turno="${ds}:${sl}" style="${isMe(cur)?'border-color:var(--ok);':''}${ov?'font-style:italic;border-color:var(--warn)':''}"><option value="__auto" ${!ov?'selected':''}>Auto</option>${opts.map(o=>`<option value="${esc(o)}" ${ov&&cur===o?'selected':''}>${esc(o)}${bloccato(o,ds)?' 🚫':''}</option>`).join('')}<option value="" ${ov&&cur===''?'selected':''}>Nessuno</option></select>${cur&&bloccato(cur,ds)?`<div class="bad" style="font-size:12px;margin-top:3px">🚫 ${esc(cur)} non c'è</div>`:''}${!ov&&cur&&turnoBase(ds)&&cur!==turnoBase(ds)?`<div class="warn" style="font-size:12px;margin-top:3px">🔁 ${esc(cur)} al posto di ${esc(turnoBase(ds))}</div>`:''}`};
   return `<div class="card"><div class="row"><h2 style="margin:0">⛪ Turni della domenica</h2><span class="sp"></span><button class="btn sec sm" data-act="toggleTset">⚙️ Impostazioni</button></div>
   <p class="mut">Di base una persona per domenica (${esc(T.slot[0].toLowerCase())} e ${esc(T.slot[1].toLowerCase())}), a rotazione tra ${T.persone.length} persone. ${esc(T.jolly)} è il jolly. Se qualcuno non c'è, cambia solo la mattina o solo la sera scegliendo un altro nome; "Auto" torna alla rotazione. I cambi sono evidenziati in arancione.</p>
@@ -832,14 +842,14 @@ function vTurni(){
     <div><label>Prima domenica della rotazione</label><input type="date" data-tset="start" value="${T.start}"></div>
     </div>`:''}
   <table><tr><th>Domenica</th><th>☀️ ${esc(T.slot[0])}</th><th>🌙 ${esc(T.slot[1])}</th></tr>
-  ${sundays(window.TMORE?26:10).map(ds=>`<tr><td>${fmtD(ds)}</td><td>${sel(ds,0)}</td><td>${sel(ds,1)}</td></tr>`).join('')}</table>
+  ${sundays(window.TMORE?26:10).map(ds=>{const sc=scoperti(ds);return `<tr><td>${fmtD(ds)}${sc.length?'<div class="bad" style="font-weight:800;margin-top:3px">✖ SCOPERTO</div>':''}</td>${[0,1].map(sl=>`<td${sc.includes(sl)?' class="scop"':''}>${sel(ds,sl)}</td>`).join('')}</tr>`}).join('')}</table>
   ${window.TMORE?'':'<button class="btn sec sm" data-act="moreTurni" style="margin-top:10px">Mostra altre domeniche</button>'}</div>`;
 }
 function autoTurno(ds,sl){const T=turni();const k=ds+':'+sl;const o=T.override[k];delete T.override[k];const r=turno(ds,sl);if(o!==undefined)T.override[k]=o;return r}
 const PAL=['#e5484d','#4f8cff','#2fbf71','#f0a020','#a855f7','#14b8a6','#ec4899','#84cc16'];
 function pcol(n){const T=turni();const L=[...T.persone,T.jolly].filter(Boolean).map(first);const i=L.indexOf(first(n));return i>=0?PAL[i%PAL.length]:colorOf(n)}
 function dav(n,sl,ds){const T=turni(), b=ds&&bloccato(n,ds);return `<span class="dav${isMe(n)?' me':''}${b?' blk':''}" style="background:${pcol(n)}" title="${esc((sl===null?'Di turno':T.slot[sl])+': '+n+(b?' (non c\'è)':''))}">${esc(initials(n))}${sl===null?'':`<i>${sl?'🌙':'☀️'}</i>`}</span>`}
-function davDay(ds){const m=turno(ds,0),e=turno(ds,1);if(!m&&!e)return '';return `<div>${m===e?dav(m,null,ds):(m?dav(m,0,ds):'')+(e?dav(e,1,ds):'')}</div>`}
+function davDay(ds){const m=turno(ds,0),e=turno(ds,1),sc=scoperti(ds);if(sc.length)return `<div>${sc.length===2?xr(null):(m?dav(m,0,ds):xr(0))+(e?dav(e,1,ds):xr(1))}</div>`;if(!m&&!e)return '';return `<div>${m===e?dav(m,null,ds):(m?dav(m,0,ds):'')+(e?dav(e,1,ds):'')}</div>`}
 function legenda(){const T=turni();return `<div class="row" style="margin-top:10px;gap:12px">${[...T.persone,T.jolly].filter(Boolean).map(n=>`<span class="row" style="gap:5px"><span class="dav" style="background:${pcol(n)};margin:0">${esc(initials(n))}</span><span class="mut">${esc(n)}${n===T.jolly?' (jolly)':''}</span></span>`).join('')}</div>`}
 let CALOFF=0; // mesi di spostamento dal mese corrente (frecce)
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-calm]');if(!b)return;const v=+b.dataset.calm;CALOFF=v?CALOFF+v:0;render()});
@@ -1269,9 +1279,13 @@ function vHome(){
   // prossima domenica
   const ds=sundays(1)[0], m=turno(ds,0), e=turno(ds,1), chi=m===e?m:[m,e].filter(Boolean).join(' / ');
   const mio=[m,e].some(x=>x&&isMe(x));
+  const scop=sundays(8).filter(x=>x!==ds).map(x=>[x,scoperti(x)]).filter(([,sc])=>sc.length); // la prossima domenica la mostra già il riquadro grande
+  const fascia=sc=>sc.length===2?'mattina e sera':sc[0]===0?'mattina':'sera';
+  const urg=scop.length?`<div class="card urgente"${adm?' data-gov="turni"':''} style="${adm?'cursor:pointer;':''}margin-bottom:14px"><div class="row" style="gap:14px;flex-wrap:nowrap">${xr(null,true)}<div style="min-width:0"><div class="ut">TURNO SCOPERTO</div>${scop.map(([x,sc])=>`<div style="margin-top:4px"><b>Domenica ${new Date(x+'T12:00').toLocaleDateString('it-IT',{day:'numeric',month:'long'})}</b>: manca qualcuno (${fascia(sc)})</div>`).join('')}<div class="mut" style="margin-top:6px">Il bot sta chiedendo nel gruppo WhatsApp: appena qualcuno conferma, il nome compare qui.</div></div></div></div>`:'';
   const big=n=>`<span class="bigav" style="background:${pcol(n)}">${esc(initials(n))}</span>`;
-  const hero=`<div class="card hero" style="--hc:${m?pcol(m):'#8b7cff'}"><div class="eyebrow">⛪ Prossima domenica · ${new Date(ds+'T12:00').toLocaleDateString('it-IT',{day:'numeric',month:'long'})}</div>
-    ${chi?`<div class="row" style="gap:14px;flex-wrap:nowrap">${m===e?big(m):(m?big(m):'')+(e?big(e):'')}<div><div class="who">${esc(chi)}</div><div style="margin-top:6px" class="row">${mio?'<span class="pill me">✨ Tocca a te</span>':''}<span class="pill">${quando(giorni(ds))}</span>${m!==e?'<span class="pill">☀️ / 🌙 divisi</span>':''}</div></div></div>`:'<p class="mut">Nessun turno impostato.</p>'}
+  const sc0=scoperti(ds);
+  const hero=`<div class="card hero${sc0.length?' urgente':''}" style="--hc:${sc0.length?'#e5484d':m?pcol(m):'#8b7cff'}"><div class="eyebrow">⛪ Prossima domenica · ${new Date(ds+'T12:00').toLocaleDateString('it-IT',{day:'numeric',month:'long'})}</div>
+    ${sc0.length?`<div class="row" style="gap:14px;flex-wrap:nowrap">${xr(null,true)}${m&&m!==e?big(m):''}${e&&m!==e?big(e):''}<div><div class="who" style="color:var(--bad)">${chi?esc(chi)+' · ':''}manca qualcuno</div><div style="margin-top:6px" class="row"><span class="pill" style="color:var(--bad)">✖ ${fascia(sc0)} scoperta</span><span class="pill">${quando(giorni(ds))}</span></div></div></div>`:chi?`<div class="row" style="gap:14px;flex-wrap:nowrap">${m===e?big(m):(m?big(m):'')+(e?big(e):'')}<div><div class="who">${esc(chi)}</div><div style="margin-top:6px" class="row">${mio?'<span class="pill me">✨ Tocca a te</span>':''}<span class="pill">${quando(giorni(ds))}</span>${m!==e?'<span class="pill">☀️ / 🌙 divisi</span>':''}</div></div></div>`:'<p class="mut">Nessun turno impostato.</p>'}
     ${(()=>{const miei=sundays(12).filter(x=>x!==ds&&[turno(x,0),turno(x,1)].some(n=>n&&isMe(n)));return miei.length?`<div class="mut" style="margin-top:14px">I tuoi prossimi turni: ${miei.slice(0,3).map(x=>new Date(x+'T12:00').toLocaleDateString('it-IT',{day:'numeric',month:'short'})).join(' · ')}</div>`:''})()}</div>`;
   // prossimo evento
   const ev=adm?[...DB.events].filter(x=>x.id!=='chiesa'&&(x.end||x.start||'')>=oggi&&x.start).sort((a,b)=>a.start.localeCompare(b.start))[0]:null;
@@ -1282,7 +1296,7 @@ function vHome(){
   const ch=DB.events.find(x=>x.id==='chiesa'), chS=ch?(ch.screens||[]).map(screenCalc).filter(Boolean):[];
   const chCard=`<div class="card" data-gov="chiesa" style="cursor:pointer"><div class="eyebrow">⛪ Ledwall chiesa<span class="sp"></span><span class="chev">›</span></div>${chS.length?`<div class="who" style="font-size:20px">${chS.reduce((a,c)=>a+c.pxW,0)} × ${Math.max(...chS.map(c=>c.pxH))} px</div><div class="mut">${chS.length} schermi · ${chS.reduce((a,c)=>a+c.mods,0)} moduli</div>`:'<div class="mut">Configurazione non ancora creata</div>'}</div>`;
   return `<div class="hello"><h2>${saluto}, ${esc(me)}</h2><p style="text-transform:capitalize">${dataLunga}</p></div>
-  <div class="hgrid"><div class="wide">${vCal()}</div><div class="side">${hero}${chCard}${evCard}${tkCard}</div></div>`;
+  ${urg}<div class="hgrid"><div class="wide">${vCal()}</div><div class="side">${hero}${chCard}${evCard}${tkCard}</div></div>`;
 }
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-gov]');if(!b)return;view=b.dataset.gov;curEv=null;rememberUI();render();scrollTo(0,0)});
 /* ---------- Task e checklist ---------- */
